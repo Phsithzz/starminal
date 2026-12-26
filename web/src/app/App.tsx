@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { LangProvider, TEXT } from '../lib/i18n'
 import { countFor } from '../lib/sessions'
-import { sampleSource } from '../source/sample'
 import { FilePanel } from '../ui/FilePanel'
 import { FilterBar } from '../ui/FilterBar'
 import { Header } from '../ui/Header'
 import { SessionList } from '../ui/SessionList'
 import { StageControls } from '../ui/StageControls'
 import { Toast } from '../ui/Toast'
+import { openSource } from './openSource'
 import { Scene } from './Scene'
 import { useApp } from './store'
 import { useNow } from './useNow'
@@ -22,7 +22,7 @@ export function App() {
   const alert = sessions.find(s => s.id === app.alert)
   const waiting = countFor('waiting', sessions)
 
-  useEffect(() => sampleSource(useApp.getState()), [])
+  useEffect(() => openSource(useApp.getState()), [])
   useEffect(() => useApp.getState().prune(now), [now])
   useEffect(() => { document.title = (waiting ? text.tab(waiting) : '') + 'Starminal' }, [waiting, text])
   useEffect(() => { document.documentElement.lang = app.lang }, [app.lang])
@@ -45,7 +45,7 @@ export function App() {
           </section>
           <aside aria-label={text.label.sessions} className="thin-scroll border-black bg-page wide:overflow-y-auto wide:border-r-3">
             <FilterBar sessions={sessions} value={app.filter} onChange={app.setFilter} />
-            <SessionList sessions={sessions} now={now} filter={app.filter} selected={app.selected} onPick={app.pick} />
+            <SessionList sessions={sessions} link={app.link} now={now} filter={app.filter} selected={app.selected} onPick={app.pick} />
           </aside>
         </main>
         {alert && <Toast session={alert} onOpen={() => app.pick(alert.id)} onClose={app.dismiss} />}

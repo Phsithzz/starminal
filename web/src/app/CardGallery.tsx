@@ -53,5 +53,6 @@ function cardCases(now: number): [string, Session, boolean][] {
     ['done', get('portfolio'), true],
     ['closed', get('nightly'), false],
     ['just opened, nothing known yet', fresh, true],
+    ['open before Starminal', { ...fresh, id: 'before', name: 'old-session', app: 'unknown', status: 'working', seenOnly: true }, true],
   ]
 }

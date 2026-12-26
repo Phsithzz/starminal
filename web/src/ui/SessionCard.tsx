@@ -26,14 +26,14 @@ export function SessionCard({ session: s, now, open, onToggle }: Props) {
 
       <button type="button" aria-expanded={open} onClick={onToggle} className="relative block w-full px-3.5 pb-3">
         <span className="mb-2 -ml-3.5 block w-fit max-w-[calc(100%-5.25rem)] border-r-2 border-b-2 border-black bg-cap py-1 pr-3 pl-3.5 text-[14px] leading-snug text-cap-ink">
-          <span className="line-clamp-2 wrap-anywhere">{s.title || text.noPrompt}</span>
+          <span className="line-clamp-2 wrap-anywhere">{s.title || (s.seenOnly ? text.seenOnly.title : text.noPrompt)}</span>
         </span>
         <span className="absolute top-2 right-2.5 flex items-center gap-1.5 text-sm whitespace-nowrap">
           <StatusIcon status={s.status} /><Clock session={s} now={now} />
         </span>
         <span className="block pr-20 font-hero text-2xl leading-tight font-extrabold wrap-anywhere italic text-shadow-comic">
           {nameOf(s)}
-          <small className="ml-2 font-sans text-sm font-normal whitespace-nowrap not-italic text-shadow-none text-soft">{text.app[s.app]}</small>
+          {s.app !== 'unknown' && <small className="ml-2 font-sans text-sm font-normal whitespace-nowrap not-italic text-shadow-none text-soft">{text.app[s.app]}</small>}
         </span>
         <span className="mt-1 line-clamp-2 pr-20 wrap-anywhere"><Doing session={s} /></span>
         {s.plan && s.plan.length > 0 && (
@@ -60,6 +60,7 @@ function Clock({ session: s, now }: { session: Session; now: number }) {
 export function Doing({ session: s }: { session: Session }) {
   const text = useText()
   if (s.status === 'waiting') return s.ask?.text ? text.asks[s.ask.kind](s.ask.text) : text.asks.other('')
+  if (s.seenOnly) return text.seenOnly.body
   if (s.status === 'working') return s.now ? <>{text.verb[s.now.kind]} <code className="font-mono text-[13.5px] font-medium">{shortTarget(s.now.target)}</code></> : text.thinking
   return s.says ?? (s.title ? text.status[s.status] : text.ready)
 }

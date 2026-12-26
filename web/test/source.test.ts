@@ -1,0 +1,101 @@
+import { describe, expect, test, vi } from 'vitest'
+import { EMPTY } from '@starminal/shared'
+import type { Change, State } from '@starminal/shared'
+import type { Link } from '../src/lib/link'
+import { liveSource } from '../src/source/live'
+import { pickSource } from '../src/source/pick'
+import { readEvents } from '../src/source/sse'
+
+describe('reading the stream', () => {
+  const read = (...chunks: string[]) => {
+    const seen: [string, string][] = [], next = readEvents((name, data) => seen.push([name, data]))
+    chunks.forEach(next)
+    return seen
+  }
+
+  test('events can come together or in pieces', () => {
+    const text = 'event: state\ndata: {"a":1}\n\nevent: change\ndata: {"b":"สอง"}\n\n'
+    const whole = [['state', '{"a":1}'], ['change', '{"b":"สอง"}']]
+    expect(read(text)).toEqual(whole)
+    expect(read(...text)).toEqual(whole)
+  })
+
+  test('pings and half events are not events', () => {
+    expect(read(': ping\n\n', 'event: change\ndata: 1\n')).toEqual([])
+    expect(read(': ping\n\nevent: change\ndata: 1\n\n')).toEqual([['change', '1']])
+  })
+})
+
+describe('the live source', () => {
+  const STATE: State = { ...EMPTY, limits: [{ kind: 'five_hour', percentUsed: 4 }] }
+  const CHANGE: Change = { session: 'a', at: 1, type: 'prompt', text: 'ทดสอบ' }
+  const event = (name: string, data: unknown) => new TextEncoder().encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
+
+  /** A server that gives one answer after another. A list of parts is a stream that ends after them. */
+  function run(answers: (number | Uint8Array[] | 'open')[]) {
+    const log: unknown[] = [], waits: number[] = [], keys: unknown[] = []
+    const fetcher = vi.fn(async (_: unknown, init: RequestInit) => {
+      keys.push(new Headers(init.headers).get('authorization'))
+      const answer = answers.shift()
+      if (answer === undefined) return new Promise<Response>((_, no) => init.signal!.addEventListener('abort', () => no(new Error('stopped'))))
+      if (typeof answer === 'number') return new Response(null, { status: answer })
+      if (answer === 'open') throw new TypeError('no server')
+      return new Response(new ReadableStream({ start(c) { answer.forEach(p => c.enqueue(p)); c.close() } }))
+    })
+    const stop = liveSource({ key: 'k', fetch: fetcher as unknown as typeof fetch, wait: async ms => { waits.push(ms) } })({
+      load: s => log.push(['load', s.limits.length]), change: c => log.push(['change', c.type]), setLink: (l: Link) => log.push(l),
+    })
+    return { log, waits, keys, fetcher, stop }
+  }
+  const settled = () => new Promise(done => setTimeout(done, 20))
+
+  test('loads everything, then follows', async () => {
+    const { log, keys } = run([[event('state', STATE), event('change', CHANGE)]])
+    await settled()
+    expect(log.slice(0, 4)).toEqual(['connecting', ['load', 1], 'live', ['change', 'prompt']])
+    expect(keys[0]).toBe('Bearer k')
+  })
+
+  test('letters that are cut in the middle come out whole', async () => {
+    const bytes = event('change', CHANGE), cut = bytes.indexOf(0xe0) + 1, texts: string[] = []
+    const stream = new Response(new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, cut)); c.enqueue(bytes.slice(cut)); c.close() } }))
+    let calls = 0
+    liveSource({ key: 'k', wait: () => new Promise(() => {}), fetch: (async () => { calls++; return stream }) as typeof fetch })({ load: () => {}, setLink: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
+    await settled()
+    expect(calls).toBe(1)
+    expect(texts).toEqual(['ทดสอบ'])
+  })
+
+  test('tries again more and more slowly, and starts over once it works', async () => {
+    const { log, waits } = run(['open', 'open', 500, 'open', 'open', 'open', [event('state', STATE)], 'open'])
+    await settled()
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 10_000, 10_000, 1000, 2000])
+    expect(log.filter(l => l === 'lost' || l === 'live')).toEqual(['lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'live', 'lost', 'lost'])
+  })
+
+  test('a wrong key locks the page and does not try again', async () => {
+    const { log, fetcher } = run([401])
+    await settled()
+    expect(log).toEqual(['connecting', 'locked'])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  test('stops for good when asked', async () => {
+    const { log, fetcher, stop } = run([])
+    stop()
+    await settled()
+    expect(log).toEqual(['connecting'])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('where the page gets its data', () => {
+  const KEY = 'k'.repeat(43)
+  test.each([
+    ['made-up sessions without a server', { isLive: false, hash: '', saved: KEY }, { kind: 'sample' }],
+    ['the server with the key from the address', { isLive: true, hash: `#key=${KEY}`, saved: 'old' }, { kind: 'live', key: KEY }],
+    ['the server with the saved key', { isLive: true, hash: '', saved: KEY }, { kind: 'live', key: KEY }],
+    ['nothing without a key', { isLive: true, hash: '', saved: null }, { kind: 'locked' }],
+    ['nothing with a broken key', { isLive: true, hash: '#key=<b>', saved: null }, { kind: 'locked' }],
+  ])('%s', (_, page, result) => expect(pickSource(page)).toEqual(result))
+})

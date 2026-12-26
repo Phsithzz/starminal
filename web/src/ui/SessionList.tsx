@@ -1,13 +1,14 @@
 import type { Session } from '@starminal/shared'
 import { useEffect, useRef } from 'react'
 import { useText } from '../lib/i18n'
+import type { Link } from '../lib/link'
 import { matches, sortForList, type Filter } from '../lib/sessions'
 import { Caption } from './kit/Caption'
 import { SessionCard } from './SessionCard'
 
-type Props = { sessions: Session[]; now: number; filter: Filter; selected: string | null; onPick(id: string | null): void }
+type Props = { sessions: Session[]; link: Link; now: number; filter: Filter; selected: string | null; onPick(id: string | null): void }
 
-export function SessionList({ sessions, now, filter, selected, onPick }: Props) {
+export function SessionList({ sessions, link, now, filter, selected, onPick }: Props) {
   const text = useText()
   const open = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -16,6 +17,9 @@ export function SessionList({ sessions, now, filter, selected, onPick }: Props) 
   }, [selected])
 
   const shown = sortForList(sessions).filter(s => matches(filter, s))
+  if (link === 'locked') return <div className="p-3"><Caption title={text.locked.title}>{text.locked.body}</Caption></div>
+  // Without an answer from the server nobody knows yet whether there are sessions.
+  if (!sessions.length && link !== 'live' && link !== 'sample') return null
   if (!sessions.length) return <div className="p-3"><Caption title={text.empty.title}>{text.empty.body}</Caption></div>
   if (!shown.length) return <p className="p-5 text-mute">{text.empty.filtered}</p>
   return (
