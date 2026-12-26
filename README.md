@@ -2,6 +2,8 @@
 
 See every AI coding session you have running, live, on one local page: what each one is doing, which one needs you, and how much of your plan is left.
 
+**[Try it in your browser](https://starminal.vercel.app)** with made-up sessions, nothing to install.
+
 ![Starminal with eight sample sessions: a card for each on the left, and each as a glass bubble in space on the right. One is yellow because it needs an answer.](docs/starminal.jpg)
 
 > Early work in progress. It works with Claude Code. It is used on Windows and tested on Linux, but nobody has tried it on a Mac yet.
@@ -111,7 +113,7 @@ npm test             # both languages complete, and nothing misspelled between {
 
 ### Put the demo online
 
-The demo is the same page with the sample sessions, as plain files on Vercel. `vercel.json` says how to build it and lets it load as little as the page on your computer. A push puts nothing online by itself.
+The [demo](https://starminal.vercel.app) is the same page with the sample sessions, as plain files on Vercel. `vercel.json` says how to build it and lets it load as little as the page on your computer. A push puts nothing online by itself.
 
 ### Release it
 
