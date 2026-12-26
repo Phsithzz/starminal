@@ -103,15 +103,6 @@ test('zooming in enters the bubble under the pointer, and does nothing over empt
   expect(await wrong).toEqual([])
 })
 
-test('a test result bursts over its universe, also with less motion', async ({ page }) => {
-  // A burst is short, so the page itself keeps watch.
-  await page.addInitScript(() => new MutationObserver(() => {
-    if (/PASS!|TEST FAILED!/.test(document.querySelector('section')?.textContent ?? '')) document.documentElement.dataset.burst = 'seen'
-  }).observe(document, { childList: true, subtree: true }))
-  await open(page)
-  await expect(page.locator('html')).toHaveAttribute('data-burst', 'seen', { timeout: 30_000 })
-})
-
 test('English has no Thai left, except what the user wrote', async ({ page }) => {
   await open(page, 'th')
   await expect(page.locator('html')).toHaveAttribute('lang', 'th')

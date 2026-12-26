@@ -123,3 +123,22 @@ test('inside a planet without files the page says why there are none', async ({ 
   await expect(page.getByText('const map = 1')).toBeVisible()
   await expect(page.getByText('Click a file name to look closer')).toBeVisible()
 })
+
+test('a test result bursts over its universe, also with less motion', async ({ page, live }) => {
+  // A burst is short, so the page itself keeps watch.
+  await page.addInitScript(() => new MutationObserver(() => {
+    const seen = document.querySelector('section')?.textContent?.match(/PASS!|TEST FAILED!/)?.[0]
+    if (seen) document.documentElement.dataset.burst = seen
+  }).observe(document, { childList: true, subtree: true }))
+  await live.send('food-finder', { type: 'prompt', text: 'x' })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await expect(page.getByRole('region', { name: /3D/ }).getByRole('button', { name: 'food-finder' })).toBeVisible()
+
+  for (const [ok, words] of [[true, 'PASS!'], [false, 'TEST FAILED!']] as const) {
+    // Results that come while the scene is still starting do not burst, so a slow computer gets another one.
+    await expect(async () => {
+      await live.send('food-finder', { type: 'stepEnd', ok, step: { kind: 'test', target: 'npm test' } })
+      await expect(page.locator('html')).toHaveAttribute('data-burst', words, { timeout: 4000 })
+    }).toPass({ timeout: 30_000 })
+  }
+})
