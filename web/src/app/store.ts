@@ -13,6 +13,8 @@ type AppState = {
   link: Link
   selected: string | null
   file: string | null
+  /** Whether the code panel is open. */
+  code: boolean
   filter: Filter
   lang: Lang
   layout: LayoutMode
@@ -25,6 +27,7 @@ type AppState = {
   setLink(link: Link): void
   pick(id: string | null): void
   openFile(path: string | null): void
+  showCode(code: boolean): void
   up(): void
   dismiss(): void
   setFilter(filter: Filter): void
@@ -37,6 +40,7 @@ export const createApp = () => create<AppState>()((set, get) => ({
   link: 'connecting',
   selected: null,
   file: null,
+  code: true,
   filter: 'all',
   lang: readSaved('lang', ['th', 'en'], 'en'),
   layout: readSaved('layout', LAYOUTS, 'web'),
@@ -56,7 +60,8 @@ export const createApp = () => create<AppState>()((set, get) => ({
   },
   setLink: link => set({ link }),
   pick: selected => set(s => ({ selected, file: null, alert: s.alert === selected ? null : s.alert })),
-  openFile: file => set({ file }),
+  openFile: file => set(file ? { file, code: true } : { file }),
+  showCode: code => set({ code, file: null }),
   up: () => set(s => (s.file ? { file: null } : { selected: null })),
   dismiss: () => set({ alert: null }),
   setFilter: filter => set({ filter }),

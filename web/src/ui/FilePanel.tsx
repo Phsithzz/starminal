@@ -6,10 +6,10 @@ import { Doing } from './SessionCard'
 
 const SHORT = 8
 
-type Props = { session: Session; file: string | null; onFile(path: string): void }
+type Props = { session: Session; file: string | null; open: boolean; onFile(path: string): void; onOpen(open: boolean): void }
 
 /** What the session said and the newest edit of one file, all at once. */
-export function FilePanel({ session: s, file, onFile }: Props) {
+export function FilePanel({ session: s, file, open, onFile, onOpen }: Props) {
   const text = useText()
   const index = Math.max(0, s.files.findIndex(f => f.path === file))
   const shown = s.files[index]
@@ -17,11 +17,19 @@ export function FilePanel({ session: s, file, onFile }: Props) {
     <div className="pointer-events-none absolute inset-x-3 bottom-3 flex max-h-[46%] flex-col justify-end gap-2.5 *:pointer-events-auto wide:inset-y-4.5 wide:right-4.5 wide:left-auto wide:max-h-none wide:w-[min(388px,46%)]">
       {s.status === 'waiting' && <Caption title={text.waitsIn(text.app[s.app])}><Doing session={s} /></Caption>}
       {(s.status === 'done' || s.status === 'closed') && s.says && <Caption title={text.finished}><p className="line-clamp-6">{s.says}</p></Caption>}
-      {shown && (
+      {shown && !open && (
+        <button type="button" onClick={() => onOpen(true)} className="min-h-11 self-end border-3 border-paper bg-ink/95 px-4 font-hero text-[15px] font-semibold hover:bg-panel">
+          {text.file.open}
+        </button>
+      )}
+      {shown && open && (
         <section className="flex max-h-55 min-h-0 flex-col border-3 border-paper bg-ink/95 wide:max-h-107">
-          <h2 className="flex items-center gap-2.5 border-b border-paper/20 px-3.5 py-2 font-mono text-[14px]">
+          <h2 className="flex items-center gap-2.5 border-b border-paper/20 pl-3.5 font-mono text-[14px]">
             <span className="min-w-0 flex-1 truncate text-left [direction:rtl]" title={shown.path}><bdi>{shown.path}</bdi></span>
             <span className="whitespace-nowrap"><span className="text-added">+{shown.added}</span> <span className="text-removed">−{shown.removed}</span></span>
+            <button type="button" aria-label={text.file.close} title={text.file.close} onClick={() => onOpen(false)} className="grid size-11 shrink-0 place-items-center text-mute hover:bg-paper hover:text-ink">
+              <svg viewBox="0 0 24 24" aria-hidden className="size-4.5 fill-none stroke-current stroke-3"><path d="m4 4 16 16M20 4 4 20" /></svg>
+            </button>
           </h2>
           <Patch key={`${shown.path}:${shown.at}`} file={shown} />
           {s.files.length > 1 && (

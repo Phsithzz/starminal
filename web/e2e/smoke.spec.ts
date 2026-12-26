@@ -60,6 +60,23 @@ test('goes in to a session and a file, and out again', async ({ page }) => {
   await expect(path).toHaveText(['Multiverse'])
 })
 
+test('the code can be closed and opened again', async ({ page }) => {
+  await open(page)
+  const path = page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')
+  await bubble(page, 'product-api').click()
+  const code = scene(page).getByText('export const cache')
+  await expect(code).toBeVisible()
+  await page.getByRole('button', { name: 'Close the code' }).click()
+  await expect(code).toBeHidden()
+  await expect(path).toHaveText(['Multiverse', 'product-api'])
+  await page.getByRole('button', { name: 'Show code' }).click()
+  await expect(code).toBeVisible()
+
+  await page.getByRole('button', { name: 'Close the code' }).click()
+  await scene(page).getByRole('button', { name: 'products.ts', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Close the code' })).toBeVisible()
+})
+
 /** One turn of the wheel at a point, `late` ms after the page was too busy to look. */
 const zoom = (page: Page, x: number, y: number, deltaY: number, late = 0) => page.evaluate(async o => {
   const target = document.elementFromPoint(o.x, o.y)!

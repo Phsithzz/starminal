@@ -51,6 +51,25 @@ describe('zoom levels', () => {
   })
 })
 
+describe('the code panel', () => {
+  test('stays closed on the next planet too, until the user asks for code', () => {
+    now().pick('work'); now().openFile('a.ts'); now().showCode(false)
+    expect(now()).toMatchObject({ selected: 'work', file: null, code: false })
+    now().pick('done-new'); now().pick('work')
+    now().change(at('work', 20, edit('b.ts')))
+    expect(now().code).toBe(false)
+    now().showCode(true)
+    expect(now()).toMatchObject({ file: null, code: true })
+  })
+
+  test('a click on a file opens it again, going out of a file does not', () => {
+    now().pick('work'); now().showCode(false); now().openFile(null)
+    expect(now().code).toBe(false)
+    now().openFile('a.ts')
+    expect(now()).toMatchObject({ file: 'a.ts', code: true })
+  })
+})
+
 describe('alerts', () => {
   test('a session that starts to wait raises an alert once', () => {
     now().change(at('work', 20, { type: 'waiting' }))
