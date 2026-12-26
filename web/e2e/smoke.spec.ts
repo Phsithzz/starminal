@@ -24,6 +24,13 @@ const open = async (page: Page, lang: 'th' | 'en' = 'en') => {
   await page.goto('/')
 }
 
+test('English and Thai both use the fonts that come with the page', async ({ page }) => {
+  await open(page, 'th')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const loaded = () => page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')))
+  for (const family of ['Bangers', 'Kanit Thai', 'Playpen Sans', 'Mali Thai', 'JetBrains Mono']) await expect.poll(loaded).toContain(family)
+})
+
 test('a first visit is in English, and a choice of Thai stays after a reload', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')

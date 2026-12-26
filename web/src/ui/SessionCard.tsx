@@ -25,7 +25,7 @@ export function SessionCard({ session: s, now, open, onToggle }: Props) {
       <span aria-hidden className="world-planet absolute top-8.5 -right-8.5 size-29.5 rounded-full" />
 
       <button type="button" aria-expanded={open} onClick={onToggle} className="relative block w-full px-3.5 pb-3">
-        <span className="mb-2 -ml-3.5 block w-fit max-w-[calc(100%-5.25rem)] border-r-2 border-b-2 border-black bg-cap py-1 pr-3 pl-3.5 text-[14px] leading-snug text-cap-ink">
+        <span className="mb-2 -ml-3.5 block w-fit max-w-[calc(100%-6.5rem)] border-r-2 border-b-2 border-black bg-cap py-1 pr-3 pl-3.5 text-[14px] leading-snug text-cap-ink">
           <span className="line-clamp-2 wrap-anywhere">{s.title || (s.seenOnly ? text.seenOnly.title : text.noPrompt)}</span>
         </span>
         <span className="absolute top-2 right-2.5 flex items-center gap-1.5 text-sm whitespace-nowrap">

@@ -22,9 +22,11 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-sans-thai": "^6.0.0",
+    "@fontsource/bangers": "^6.0.0",
     "@fontsource/jetbrains-mono": "^6.0.0",
     "@fontsource/kanit": "^6.0.0",
+    "@fontsource/mali": "^6.0.0",
+    "@fontsource/playpen-sans": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@starminal/shared": "^0.0.0",

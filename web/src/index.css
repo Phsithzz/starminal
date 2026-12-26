@@ -18,9 +18,10 @@
   --color-added: #77e68c;
   --color-removed: #ff9a94;
 
-  --font-sans: 'IBM Plex Sans Thai', 'Leelawadee UI', sans-serif;
-  --font-hero: 'Kanit', 'Leelawadee UI', sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Sans Thai', monospace;
+  /* The files are in fonts.css. The first name has the Latin letters, the second the Thai ones. */
+  --font-sans: 'Playpen Sans', 'Mali Thai', 'Leelawadee UI', sans-serif;
+  --font-hero: 'Bangers', 'Kanit Thai', 'Leelawadee UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Mali Thai', monospace;
 
   --text-sm: 13px;
   --text-base: 15px;
@@ -33,7 +34,10 @@
 
 @layer base {
   html, body, #root { height: 100%; }
-  body { @apply bg-ink font-sans text-base text-paper; }
+  /* Bangers is bold and slanted already, so the browser must not do that again. */
+  body { @apply bg-ink font-sans text-base text-paper; font-synthesis: none; }
+  .font-hero { letter-spacing: 0.03em; }
+  .font-sans, .font-mono { letter-spacing: normal; }
   button { @apply cursor-pointer text-start; }
   :focus-visible { outline: 3px solid var(--color-cap); outline-offset: 2px; }
 }

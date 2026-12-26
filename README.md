@@ -101,6 +101,7 @@ web/                 The page
   public/            The tab icon
   src/
     index.css        Colors, fonts, shapes and shadows
+    fonts.css        The font files, one for Latin and one for Thai in each role
     ui/              What you see beside and on top of the 3D scene
       kit/           The small pieces the rest is made of
     theme/
@@ -125,7 +126,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | --- | --- |
 | A session card | `web/src/ui/SessionCard.tsx`, and see every case at `/#cards` |
 | The order of the cards | `sortForList` in `web/src/lib/sessions.ts` |
-| Colors, fonts, shadows | `web/src/index.css` |
+| Colors, shadows, and which font is used where | `web/src/index.css`, and the font files in `web/src/fonts.css` |
 | Any text, in Thai or English | `web/src/lib/i18n.tsx` |
 | The red header and the limits | `web/src/ui/Header.tsx`, `LimitMeter.tsx` |
 | The filter above the cards | `web/src/ui/FilterBar.tsx` |

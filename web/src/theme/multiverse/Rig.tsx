@@ -29,7 +29,7 @@ export function Rig({ plan, layout, tall, selected, file, area, onEnter, onUp }:
   const rest = () => {
     const universe = selected ? stage.live.get(selected) : undefined
     if (!universe) return Math.max(plan.height, plan.width / aspect) / (2 * HALF_VIEW)
-    return file ? universe.planet * 1.75 : universe.planet * 7.2 * Math.max(1, (wide ? 1.6 : 0.95) / aspect)
+    return file ? universe.planet * 1.75 : universe.planet * 8.6 * Math.max(1, (wide ? 1.6 : 0.95) / aspect)
   }
 
   useEffect(() => { if (!selected) { want.turn = START.turn; want.tilt = TILT[layout] } }, [layout, selected, want])

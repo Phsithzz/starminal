@@ -1,0 +1,139 @@
+/*
+ * The fonts of the page, from the npm packages, so nothing is loaded from the internet.
+ * Names as on a comic cover, words as in a speech bubble. Thai has fonts of its own, made to sit beside the Latin ones.
+ */
+
+/* Names, buttons and numbers. Bangers is drawn small, so it gets a little help. */
+@font-face {
+  font-family: 'Bangers';
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/bangers/files/bangers-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Bangers';
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/bangers/files/bangers-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F, U+18F, U+192, U+1CD-1DC, U+1E6-1E7, U+1FA-21B, U+237, U+259, U+1E0C-1E99, U+1E9E, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Bangers';
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/bangers/files/bangers-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9;
+}
+@font-face {
+  font-family: 'Kanit Thai';
+  font-weight: 100 600;
+  font-display: swap;
+  src: url('@fontsource/kanit/files/kanit-thai-600-normal.woff2') format('woff2');
+  unicode-range: U+E01-E3A, U+E3F-E5B, U+25CC;
+}
+@font-face {
+  font-family: 'Kanit Thai';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource/kanit/files/kanit-thai-800-italic.woff2') format('woff2');
+  unicode-range: U+E01-E3A, U+E3F-E5B, U+25CC;
+}
+
+/* Everything to read. */
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 100 500;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 100 500;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F, U+18F, U+192, U+1CD-1DC, U+1E6-1E7, U+1FA-21B, U+237, U+259, U+1E0C-1E99, U+1E9E, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 100 500;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9;
+}
+@font-face {
+  font-family: 'Mali Thai';
+  font-weight: 100 500;
+  font-display: swap;
+  src: url('@fontsource/mali/files/mali-thai-400-normal.woff2') format('woff2');
+  unicode-range: U+E01-E3A, U+E3F-E5B, U+25CC;
+}
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F, U+18F, U+192, U+1CD-1DC, U+1E6-1E7, U+1FA-21B, U+237, U+259, U+1E0C-1E99, U+1E9E, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Playpen Sans';
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url('@fontsource/playpen-sans/files/playpen-sans-vietnamese-600-normal.woff2') format('woff2');
+  unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9;
+}
+@font-face {
+  font-family: 'Mali Thai';
+  font-weight: 600 900;
+  font-display: swap;
+  src: url('@fontsource/mali/files/mali-thai-600-normal.woff2') format('woff2');
+  unicode-range: U+E01-E3A, U+E3F-E5B, U+25CC;
+}
+
+/* Code. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F, U+18F, U+192, U+1CD-1DC, U+1E6-1E7, U+1FA-21B, U+237, U+259, U+1E0C-1E99, U+1E9E, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range: U+100-101, U+104-10F, U+112-127, U+12A-130, U+132-151, U+154-167, U+16A-17F, U+18F, U+192, U+1CD-1DC, U+1E6-1E7, U+1FA-21B, U+237, U+259, U+1E0C-1E99, U+1E9E, U+20A0-20AB, U+20AD-20C0;
+}

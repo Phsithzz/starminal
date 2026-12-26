@@ -11,7 +11,7 @@ export function Header({ limits, now, link, lang, onLang }: Props) {
   return (
     <header className="banner relative z-20 flex flex-wrap items-center gap-x-9 gap-y-2 border-b-3 border-black px-4 pt-2.5 pb-3 wide:px-6">
       <div>
-        <h1 className="font-hero text-[33px] leading-none font-extrabold italic text-shadow-comic">STARMINAL</h1>
+        <h1 className="font-hero text-[39px] leading-none font-extrabold italic text-shadow-comic">STARMINAL</h1>
         <p className="mt-1 text-sm" role="status">{link === 'live' ? text.tagline : text.link[link]}</p>
       </div>
       <div className="order-3 flex w-full flex-wrap gap-x-7 gap-y-2 wide:order-none wide:ml-auto wide:w-auto">
