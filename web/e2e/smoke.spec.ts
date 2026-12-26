@@ -1,4 +1,5 @@
 import { fakeState } from '@starminal/shared'
+import { DISCORD } from '../src/lib/links'
 import { expect, test as base, type Page } from '@playwright/test'
 
 /** Every test also fails on an error in the console and on any request that leaves this computer. */
@@ -175,4 +176,19 @@ test('without WebGL the page says so and the list still works', async ({ page })
   await expect(page.getByText('The 3D view could not load. The list still works.')).toBeVisible()
   await cards(page).filter({ hasText: 'product-api' }).getByRole('button').click()
   await expect(page.getByText('src/repo/products.sql').first()).toBeVisible()
+})
+
+for (const width of [1280, 870, 378]) test(`the Discord button stands beside the languages and opens the invite in a new tab, ${width} px wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 700 })
+  await open(page)
+  const link = page.getByRole('link', { name: 'Discord' }), english = page.getByRole('button', { name: 'EN', exact: true })
+  await expect(link).toHaveAttribute('href', DISCORD)
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noreferrer')
+  const [a, b, title] = [(await link.boundingBox())!, (await english.boundingBox())!, (await page.getByRole('heading', { level: 1 }).boundingBox())!]
+  expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44)
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(3)
+  // One row with the title, also on a phone.
+  expect(a.y).toBeLessThan(title.y + title.height)
 })

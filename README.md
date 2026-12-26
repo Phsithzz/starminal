@@ -8,6 +8,8 @@ Every session is a universe in a glass bubble. Go in to see its planet, its help
 
 Everything stays on your computer. Starminal sends no prompts, code or usage data anywhere.
 
+Questions, ideas and bugs: [Discord](https://discord.gg/xSZssqKsd)
+
 ## Install it
 
 You need Claude Code and Node 20.19 or newer.
@@ -150,6 +152,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | Colors, shadows, and which font is used where | `web/src/index.css`, and the font files in `web/src/fonts.css` |
 | Any text, in Thai or English | `web/src/lib/i18n.tsx` |
 | The red header and the limits | `web/src/ui/Header.tsx`, `LimitMeter.tsx` |
+| The Discord invite | `web/src/lib/links.ts` and the line in this README |
 | The filter above the cards | `web/src/ui/FilterBar.tsx` |
 | The panel that shows an edit | `web/src/ui/FilePanel.tsx` |
 | The list of files and the tabs | `web/src/ui/Files.tsx` |
