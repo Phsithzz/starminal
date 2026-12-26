@@ -6,8 +6,8 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
   fullyParallel: true,
-  // Every page draws 3D, on a machine without a graphics card too. More at once would only slow each other down.
-  workers: 3,
+  // Every page draws 3D, and GitHub's machines have no graphics card. More at once would only slow each other down.
+  workers: process.env.CI ? 1 : 3,
   timeout: 40_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
@@ -15,6 +15,8 @@ export default defineConfig({
     baseURL: url,
     // The installed Chrome, so nothing has to be downloaded.
     channel: 'chrome',
+    // Names in the scene stand still, so they can be clicked on a slow machine too.
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     screenshot: 'only-on-failure',
   },
