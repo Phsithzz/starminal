@@ -8,7 +8,7 @@ Every session is a universe in a glass bubble. Go in to see its planet, its help
 
 Everything stays on your computer. Starminal sends no prompts, code or usage data anywhere.
 
-Questions, ideas and bugs: [Discord](https://discord.gg/xSZssqKsd)
+Questions, ideas and bugs: [Discord](https://discord.gg/zMnt2jxxwb)
 
 ## Install it
 
@@ -31,6 +31,29 @@ There are two plugins, so you choose how much to allow:
 | `starminal-usage` | Plan limits, context, cost, and the exact moment a session waits for you | A stronger warning, that it may approve or rewrite tool calls. It does not, and [its README](plugin/starminal-usage/README.md) says why the warning is there |
 
 For the second one, run `claude plugin install starminal-usage@starminal`.
+
+## Use it
+
+Type `/starminal:open` in any Claude Code session. The page opens in your browser and follows your sessions by itself, so you can leave it open on a second screen.
+
+**On the left, one card for each session.** It shows your last prompt, where the session runs, what it is doing right now and for how long. Sessions that need you stand on top with a yellow border, and the browser tab counts them too. The buttons above the cards show only the sessions that work, need you or are done.
+
+**On the right, the same sessions as universes.**
+
+| To do this | Do that |
+| --- | --- |
+| Go into a session | Click its card or its bubble, or zoom in on it with the mouse wheel |
+| See what changed in a file | Click the file's name. Blue lines were added, red ones removed |
+| Pick from all files of a session | Click `File 3/12` under the code |
+| Read code or the last answer on the whole screen | Click the arrows in the corner of its panel. The files are tabs there |
+| Go back out | Click **Zoom out** or empty space, or press Esc |
+| Look around | Drag |
+| Arrange the universes in another way | **Web**, **Rings** or **Tower** |
+| Read the page in Thai | **TH** |
+
+Starminal only shows what happens. You still answer questions and permissions in Claude Code itself.
+
+## Look after it
 
 ### Update it
 
