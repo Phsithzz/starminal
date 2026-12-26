@@ -188,6 +188,7 @@ for (const width of [1280, 870, 378]) test(`the Discord button stands beside the
   const [a, b, title] = [(await link.boundingBox())!, (await english.boundingBox())!, (await page.getByRole('heading', { level: 1 }).boundingBox())!]
   expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44)
   expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  expect(b.x + b.width).toBeLessThanOrEqual(width)
   expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(3)
   // One row with the title, also on a phone.
   expect(a.y).toBeLessThan(title.y + title.height)

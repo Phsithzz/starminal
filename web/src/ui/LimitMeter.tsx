@@ -8,7 +8,7 @@ export function LimitMeter({ limit, now }: { limit: Limit; now: number }) {
   const { percent, resetIn } = limitView(limit, now)
   const name = limit.kind === 'five_hour' || limit.kind === 'seven_day' ? text.limit[limit.kind] : text.limit.other
   return (
-    <div className="min-w-35 flex-1 wide:w-56 wide:flex-initial">
+    <div className="min-w-35 flex-1 wide:w-40 wide:flex-none min-[1180px]:w-56">
       <div className="flex items-baseline justify-between text-[14px]">
         {name}<b className="font-hero text-xl leading-tight font-bold italic">{percent === null ? '–' : `${percent}%`}</b>
       </div>
