@@ -1,0 +1,120 @@
+import type { Change, PlanItem, Session, State, Status } from './types'
+
+export const MAX_FILES = 20
+const MINUTE = 60_000
+const CLOSED_FOR = 10 * MINUTE
+const SILENT_FOR = 7 * 24 * 60 * MINUTE
+
+export const EMPTY: State = { sessions: [], limits: [] }
+
+/** The one place that decides what a session looks like. The server, the page and the demo all use it. */
+export function reduce(state: State, change: Change): State {
+  const index = state.sessions.findIndex(s => s.id === change.session)
+  const before = index < 0 ? newSession(change) : state.sessions[index]!
+  const after = { ...apply(before, change), lastEventAt: Math.max(before.lastEventAt, change.at) }
+  if (change.model) after.model = change.model
+  if (change.app && change.app !== 'unknown') after.app = change.app
+
+  return {
+    sessions: index < 0 ? [...state.sessions, after] : state.sessions.with(index, after),
+    limits: change.type === 'usage' && change.limits ? mergeLimits(state.limits, change.limits) : state.limits,
+  }
+}
+
+/** Drops sessions that closed a while ago or went silent. */
+export function expire(state: State, now: number): State {
+  const sessions = state.sessions.filter(s => now - s.lastEventAt <= (s.status === 'closed' ? CLOSED_FOR : SILENT_FOR))
+  return sessions.length === state.sessions.length ? state : { ...state, sessions }
+}
+
+function newSession(c: Change): Session {
+  return {
+    id: c.session, tool: 'claude-code', app: c.app ?? 'unknown', name: c.name ?? '', title: '',
+    status: 'done', statusAt: c.at, startedAt: c.at, lastEventAt: c.at,
+    files: [], touched: [], added: 0, removed: 0, agents: [],
+  }
+}
+
+function apply(s: Session, c: Change): Session {
+  switch (c.type) {
+    case 'start': {
+      const open = s.status === 'closed' ? to(s, 'done', c.at) : s
+      return c.parentId ? { ...open, parentId: c.parentId } : open
+    }
+    case 'prompt':
+      return {
+        ...to(s, 'working', c.at),
+        title: c.text || s.title,
+        now: undefined, says: undefined,
+        plan: s.plan?.every(p => p.state === 'done') ? undefined : s.plan,
+      }
+    case 'step':
+      // Another tool can start while one waits for an answer, so a step never ends the waiting.
+      return { ...(s.status === 'waiting' ? s : to(s, 'working', c.at)), now: c.agent ? s.now : c.step }
+    case 'stepEnd': {
+      const answered = s.status === 'waiting' && c.tool !== undefined && c.tool === s.ask?.tool
+      const next = answered ? to(s, 'working', c.at) : s
+      return c.ok && c.file ? addFile(next, c.file) : next
+    }
+    case 'ask':
+      return { ...s, ask: c.ask }
+    case 'waiting':
+    case 'working':
+      return to(s, c.type, c.at)
+    case 'idle':
+      return s.status === 'closed' ? s : { ...to(s, 'done', c.at), agents: [] }
+    case 'says':
+      return { ...s, says: c.text }
+    case 'turnEnd':
+      return s.agents.length ? s : to(s, 'done', c.at)
+    case 'plan':
+      return { ...s, plan: c.items }
+    case 'planItem':
+      return { ...s, plan: setItem(s.plan ?? [], c) }
+    case 'planAdvance':
+      return { ...s, plan: s.plan && advance(s.plan) }
+    case 'agentStart':
+      return { ...s, agents: [...s.agents.filter(a => a.id !== c.agent.id), c.agent] }
+    case 'agentEnd':
+      return { ...s, agents: s.agents.filter(a => a.id !== c.id) }
+    case 'usage':
+      return { ...s, context: c.context ?? s.context, costUsd: c.costUsd ?? s.costUsd }
+    case 'end':
+      return { ...to(s, 'closed', c.at), agents: [] }
+  }
+}
+
+function to(s: Session, status: Status, at: number): Session {
+  return {
+    ...s,
+    status,
+    statusAt: s.status === status ? s.statusAt : at,
+    ask: status === 'waiting' ? s.ask : undefined,
+    now: status === 'done' || status === 'closed' ? undefined : s.now,
+  }
+}
+
+function addFile(s: Session, file: NonNullable<Extract<Change, { type: 'stepEnd' }>['file']>): Session {
+  return {
+    ...s,
+    files: [file, ...s.files.filter(f => f.path !== file.path)].slice(0, MAX_FILES),
+    touched: s.touched.includes(file.path) ? s.touched : [...s.touched, file.path],
+    added: s.added + file.added,
+    removed: s.removed + file.removed,
+  }
+}
+
+function setItem(plan: PlanItem[], c: { id: string; text?: string; state: PlanItem['state'] }): PlanItem[] {
+  if (plan.some(p => p.id === c.id)) return plan.map(p => (p.id === c.id ? { ...p, text: c.text ?? p.text, state: c.state } : p))
+  return c.text ? [...plan, { id: c.id, text: c.text, state: c.state }] : plan
+}
+
+function advance(plan: PlanItem[]): PlanItem[] {
+  const doing = plan.findIndex(p => p.state === 'doing')
+  const next = plan.findIndex((p, i) => i > doing && p.state === 'todo')
+  return plan.map((p, i) => (i === doing ? { ...p, state: 'done' } : i === next ? { ...p, state: 'doing' } : p))
+}
+
+function mergeLimits(old: State['limits'], fresh: State['limits']): State['limits'] {
+  return [...old.map(l => fresh.find(f => f.kind === l.kind) ?? l), ...fresh.filter(f => !old.some(l => l.kind === f.kind))]
+}

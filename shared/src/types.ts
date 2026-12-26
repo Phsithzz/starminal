@@ -1,0 +1,92 @@
+/** Everything the page knows. No field here belongs to one AI tool. */
+
+export type Tool = 'claude-code'
+export type App = 'terminal' | 'vscode' | 'desktop' | 'headless' | 'unknown'
+export type Status = 'working' | 'waiting' | 'done' | 'closed'
+
+export type StepKind = 'read' | 'edit' | 'run' | 'test' | 'agent' | 'other'
+export type Step = { kind: StepKind; target: string }
+
+export type Line = { sign: '+' | '-' | ' '; text: string }
+
+/** The newest edit of one file. `added` and `removed` count this edit, not the whole session. */
+export type FileChange = {
+  path: string
+  added: number
+  removed: number
+  patch: Line[]
+  at: number
+  /** The patch was too long, so only its first lines are here. */
+  cut?: boolean
+  /** The file may hold secrets, so its content was never kept. */
+  hidden?: boolean
+}
+
+export type Ask = { kind: 'question' | 'permission' | 'other'; text: string; tool?: string }
+export type PlanItem = { id?: string; text: string; state: 'todo' | 'doing' | 'done' }
+export type Agent = { id: string; type: string }
+export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
+
+/** Fields marked `?` can be missing. The page must look right without them. */
+export type Session = {
+  id: string
+  tool: Tool
+  app: App
+  /** Folder name. */
+  name: string
+  /** The newest prompt, or '' before the first one. */
+  title: string
+  status: Status
+  /** When `status` last changed. */
+  statusAt: number
+  startedAt: number
+  lastEventAt: number
+  /** What the session waits for. */
+  ask?: Ask
+  now?: Step
+  /** The newest thing the AI said. */
+  says?: string
+  plan?: PlanItem[]
+  /** Newest first, at most `MAX_FILES`. */
+  files: FileChange[]
+  /** Every path edited so far, so the count stays right after `files` drops old ones. */
+  touched: string[]
+  added: number
+  removed: number
+  /** Sub-agents running now. */
+  agents: Agent[]
+  context?: { percent: number; tokens: number }
+  costUsd?: number
+  model?: string
+  parentId?: string
+}
+
+export type State = { sessions: Session[]; limits: Limit[] }
+
+/** One thing that happened. Each AI tool has an adapter that turns its events into these. */
+export type Change = {
+  session: string
+  at: number
+  name?: string
+  app?: App
+  model?: string
+} & ChangeBody
+
+export type ChangeBody =
+  | { type: 'start'; parentId?: string }
+  | { type: 'prompt'; text: string }
+  | { type: 'step'; step: Step; agent?: string }
+  | { type: 'stepEnd'; step: Step; ok: boolean; tool?: string; file?: FileChange; agent?: string }
+  | { type: 'ask'; ask: Ask }
+  | { type: 'waiting' }
+  | { type: 'working' }
+  | { type: 'idle' }
+  | { type: 'says'; text: string }
+  | { type: 'turnEnd' }
+  | { type: 'plan'; items: PlanItem[] }
+  | { type: 'planItem'; id: string; text?: string; state: PlanItem['state'] }
+  | { type: 'planAdvance' }
+  | { type: 'agentStart'; agent: Agent }
+  | { type: 'agentEnd'; id: string }
+  | { type: 'usage'; context?: Session['context']; costUsd?: number; limits?: Limit[] }
+  | { type: 'end' }

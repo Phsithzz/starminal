@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.env*
+.DS_Store
+
+# Working notes stay on this machine. Only the files listed here are public.
+*.md
+!/README.md
+!/CONTRIBUTING.md
+!/plugin/**/*.md
+docs/superpowers/
+.superpowers/
+.claude/
