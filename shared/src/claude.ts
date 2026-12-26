@@ -1,0 +1,204 @@
+import { isSecretPath, maskSecrets } from './privacy'
+import type { App, Ask, Change, ChangeBody, FileChange, Line, PlanItem, Step } from './types'
+
+const MAX_LINES = 400
+const MAX_LINE = 400
+const MAX_TEXT = 500
+
+type Raw = Record<string, any>
+
+const APPS: Record<string, App> = {
+  cli: 'terminal', 'claude-vscode': 'vscode', 'claude-desktop': 'desktop', 'sdk-cli': 'headless', 'sdk-ts': 'headless', 'sdk-py': 'headless',
+}
+
+/** Turns one Claude Code event into changes. Unknown or broken events give none. */
+export function fromClaude(raw: Raw, at: number): Change[] {
+  if (typeof raw?.session_id !== 'string') return []
+  const cwd = typeof raw.cwd === 'string' ? raw.cwd : ''
+  const about = {
+    session: raw.session_id,
+    at,
+    ...(cwd && { name: slashes(cwd).split('/').filter(Boolean).at(-1) ?? '' }),
+    ...(raw._client && { app: APPS[raw._client.entrypoint] ?? 'unknown' }),
+    ...(typeof raw.model === 'string' && { model: raw.model }),
+  }
+  return bodies(raw, cwd, at).map(body => ({ ...about, ...body }))
+}
+
+function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
+  const input: Raw = raw.tool_input ?? {}
+  const tool: string = raw.tool_name ?? ''
+  const agent = raw.agent_id ? { agent: raw.agent_id as string } : {}
+
+  switch (raw.hook_event_name) {
+    case 'SessionStart':
+      return [{ type: 'start' }]
+    case 'UserPromptSubmit':
+      return [{ type: 'prompt', text: userWords(String(raw.prompt ?? '')) }]
+    case 'PreToolUse':
+      if (tool === 'AskUserQuestion') return []
+      return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, cwd), ...agent }]
+    case 'PostToolUse':
+      if (planOf(tool, input)) return []
+      return [{ type: 'stepEnd', tool, ...agent, ...result(tool, input, raw.tool_response ?? {}, cwd, at) }]
+    case 'PostToolUseFailure': {
+      const step = stepOf(tool, input, cwd)
+      return [{ type: 'stepEnd', tool, ok: false, ...agent, step: raw.is_interrupt && step.kind === 'test' ? { ...step, kind: 'run' } : step }]
+    }
+    case 'PermissionRequest':
+      return [{ type: 'ask', ask: askOf(tool, input, cwd) }]
+    case 'Notification':
+      return raw.notification_type === 'permission_prompt' ? [{ type: 'waiting' }] : []
+    case 'SubagentStart':
+      return [{ type: 'agentStart', agent: { id: String(raw.agent_id), type: String(raw.agent_type ?? '') } }]
+    case 'SubagentStop':
+      return [{ type: 'agentEnd', id: String(raw.agent_id) }]
+    case 'TaskCreated':
+      return [{ type: 'planItem', id: String(raw.task_id), text: String(raw.task_subject ?? ''), state: 'todo' }]
+    case 'TaskCompleted':
+      return [{ type: 'planItem', id: String(raw.task_id), state: 'done' }]
+    case 'Stop':
+      return [...says(raw.last_assistant_message), { type: 'turnEnd' }]
+    case 'StopFailure':
+      return [...says(raw.error_details ?? raw.error), { type: 'turnEnd' }]
+    case 'Interrupt':
+      return [{ type: 'idle' }]
+    case 'SessionEnd':
+      return [{ type: 'end' }]
+    case 'session.state': {
+      const status = raw.e?.status
+      return status === 'busy' ? [{ type: 'working' }] : status === 'waiting' || status === 'idle' ? [{ type: status }] : []
+    }
+    case 'session.measure':
+      return raw.e ? [usageOf(raw.e)] : []
+    default:
+      return []
+  }
+}
+
+/* ---------- words ---------- */
+
+const SYSTEM_BLOCK = /<(browser_instruction|system-reminder|task-notification|ide_\w+|local-command-\w+|command-(?:name|message))\b[^>]*>[\s\S]*?<\/\1>/g
+
+/** The prompt without the text that apps add around it. Empty when the user typed nothing. */
+export function userWords(prompt: string): string {
+  if (prompt.startsWith('[SYSTEM NOTIFICATION')) return ''
+  return clip(prompt.replace(SYSTEM_BLOCK, ' ').replace(/<\/?pasted_content\b[^>]*>/g, ' '))
+}
+
+const clip = (text: string, max = MAX_TEXT) => {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
+}
+const says = (text: unknown): ChangeBody[] => (typeof text === 'string' && text.trim() ? [{ type: 'says', text: clip(text) }] : [])
+
+/* ---------- steps ---------- */
+
+const READS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead', 'WebFetch', 'WebSearch'])
+const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const SHELLS = new Set(['Bash', 'PowerShell'])
+const AGENTS = new Set(['Agent', 'Task'])
+
+function stepOf(tool: string, input: Raw, cwd: string): Step {
+  const path = input.file_path ?? input.notebook_path
+  if (EDITS.has(tool)) return { kind: 'edit', target: shortPath(String(path ?? ''), cwd) }
+  if (READS.has(tool)) return { kind: 'read', target: path ? shortPath(String(path), cwd) : clip(String(input.pattern ?? input.url ?? input.query ?? ''), 120) }
+  if (SHELLS.has(tool)) return { kind: isTest(String(input.command ?? '')) ? 'test' : 'run', target: commandLine(input.command) }
+  if (AGENTS.has(tool)) return { kind: 'agent', target: clip(String(input.description ?? input.subagent_type ?? ''), 120) }
+  return { kind: 'other', target: tool.replace(/^mcp__(.+?)__/, '$1: ') }
+}
+
+function commandLine(command: unknown): string {
+  const text = String(command ?? '').replace(/^\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*(&&|;)\s*/, '')
+  return clip(maskSecrets(text), 120)
+}
+
+const TEST_COMMAND = [
+  /^(npm|pnpm|yarn|bun)\s+(run\s+)?(t|test)\b/, /^(vitest|jest|pytest|mocha|ava|phpunit|rspec|playwright\s+test|cypress\s+run)\b/,
+  /^(flutter|dart|go|cargo|dotnet|deno|mvn|gradle|\.\/gradlew)\s+test\b/, /^node\s+(--test\b|\S+\.(test|spec)\.\w+)/, /^python3?\s+-m\s+(pytest|unittest)\b/,
+]
+
+/** Looks only at how each part of the command starts, so `npm install vitest` is not a test. */
+function isTest(command: string): boolean {
+  return command.replace(/"[^"]*"|'[^']*'/g, '""').split(/&&|\|\||[;|\n]/).some(part => {
+    const start = part.trim().replace(/^(\w+=\S*\s+)+/, '').replace(/^(npx|bunx|pnpm exec|yarn dlx)\s+(-\S+\s+)*/, '')
+    return TEST_COMMAND.some(t => t.test(start))
+  })
+}
+
+/** A pipe hides the exit code of the tests, so their own summary decides. */
+const testsFailed = (output: unknown) => /\b[1-9]\d*\s+(failed|failing|failures?)\b|^\s*FAIL(ED)?\b/m.test(String(output ?? ''))
+
+function result(tool: string, input: Raw, response: Raw, cwd: string, at: number): { step: Step; ok: boolean; file?: FileChange } {
+  const step = stepOf(tool, input, cwd)
+  if (step.kind === 'test') {
+    if (input.run_in_background || response.backgroundTaskId) return { step: { ...step, kind: 'run' }, ok: true }
+    return { step, ok: !testsFailed(response.stdout) }
+  }
+  return step.kind === 'edit' ? { step, ok: true, file: fileOf(input, response, cwd, at) } : { step, ok: true }
+}
+
+/* ---------- files ---------- */
+
+const slashes = (path: string) => path.replace(/\\/g, '/')
+
+/** The path inside the project folder, or the whole path when the file is somewhere else. */
+function shortPath(path: string, cwd: string): string {
+  const full = slashes(path), root = slashes(cwd).replace(/\/$/, '') + '/'
+  return full.toLowerCase().startsWith(root.toLowerCase()) ? full.slice(root.length) : full
+}
+
+function fileOf(input: Raw, response: Raw, cwd: string, at: number): FileChange {
+  const full = String(input.file_path ?? input.notebook_path ?? response.filePath ?? '')
+  const lines = linesOf(input, response)
+  const count = (sign: Line['sign']) => lines.filter(l => l.sign === sign).length
+  const hidden = isSecretPath(full)
+  return {
+    path: shortPath(full, cwd), at, added: count('+'), removed: count('-'),
+    patch: hidden ? [] : lines.slice(0, MAX_LINES),
+    ...(hidden && { hidden }),
+    ...(!hidden && lines.length > MAX_LINES && { cut: true }),
+  }
+}
+
+function linesOf(input: Raw, response: Raw): Line[] {
+  const hunks: Raw[] = Array.isArray(response.structuredPatch) ? response.structuredPatch : []
+  if (!hunks.length) {
+    const text = String(response.content ?? input.content ?? input.new_source ?? '').replace(/\r?\n$/, '')
+    return text ? text.split(/\r?\n/).map(t => ({ sign: '+', text: t.slice(0, MAX_LINE) })) : []
+  }
+  return hunks.flatMap((hunk, i) => [
+    ...(i ? [{ sign: ' ', text: '⋯' } satisfies Line] : []),
+    ...(hunk.lines as string[]).filter(l => !l.startsWith('\\')).map(l => ({ sign: (l[0] ?? ' ') as Line['sign'], text: l.slice(1, MAX_LINE) })),
+  ])
+}
+
+/* ---------- questions, plans, usage ---------- */
+
+function askOf(tool: string, input: Raw, cwd: string): Ask {
+  if (tool === 'AskUserQuestion') return { kind: 'question', text: clip(String(input.questions?.[0]?.question ?? '')), tool }
+  if (tool === 'ExitPlanMode') return { kind: 'other', text: '', tool }
+  return { kind: 'permission', text: stepOf(tool, input, cwd).target, tool }
+}
+
+const PLAN_STATE: Record<string, PlanItem['state']> = { in_progress: 'doing', completed: 'done' }
+
+/** The step list, from the terminal's to-do tool or from the plan tool of the desktop app. */
+function planOf(tool: string, input: Raw): ChangeBody[] | undefined {
+  const isDesktop = tool === 'mcp__ccd_turn__update_plan'
+  if (!isDesktop && tool !== 'TodoWrite') return undefined
+  const items = isDesktop ? input.items : input.todos
+  if (!Array.isArray(items)) return input.advance ? [{ type: 'planAdvance' }] : []
+  return [{ type: 'plan', items: items.map(i => ({ text: clip(String(i.content ?? ''), 200), state: PLAN_STATE[i.status] ?? 'todo' })) }]
+}
+
+function usageOf(e: Raw): ChangeBody {
+  return {
+    type: 'usage',
+    ...(typeof e.context?.percent === 'number' && { context: { percent: e.context.percent, tokens: e.context.tokens ?? 0 } }),
+    ...(typeof e.cost?.usd === 'number' && { costUsd: e.cost.usd }),
+    ...(Array.isArray(e.rateLimits) && {
+      limits: e.rateLimits.map((l: Raw) => ({ kind: String(l.kind), percentUsed: Number(l.percentUsed), ...(l.resetsAt && { resetsAt: String(l.resetsAt) }) })),
+    }),
+  }
+}
