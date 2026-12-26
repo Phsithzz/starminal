@@ -105,12 +105,12 @@ type Gestures = { turn(dx: number, dy: number): void; zoom(factor: number): bool
 /** Mouse, touchpad and fingers. A drag turns, a wheel or a pinch zooms. */
 function listen(area: HTMLElement, { turn, zoom }: Gestures): () => void {
   const fingers = new Map<number, PointerEvent>()
-  let locked = false, quiet = 0, gap = 0
+  let locked = false, last = -Infinity, gap = 0
 
-  // One gesture changes one level. It ends after a short pause.
-  const pinch = (factor: number) => {
-    clearTimeout(quiet)
-    quiet = window.setTimeout(() => { locked = false }, 220)
+  // One gesture changes one level. It ends after a short pause of the hand, which only the event's own time tells.
+  const pinch = (factor: number, at: number) => {
+    if (at - last > 220) locked = false
+    last = at
     if (!locked) locked = zoom(factor)
   }
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY) }
@@ -120,7 +120,7 @@ function listen(area: HTMLElement, { turn, zoom }: Gestures): () => void {
     e.preventDefault()
     // A pinch on a touchpad comes as a wheel with ctrl and much smaller steps.
     const push = Math.max(-60, Math.min(60, e.deltaY * (e.ctrlKey ? 6 : 1)))
-    pinch(Math.exp(push * 0.0016))
+    pinch(Math.exp(push * 0.0016), e.timeStamp)
   }, { passive: false, signal })
   area.addEventListener('pointerdown', e => { fingers.set(e.pointerId, e); if (fingers.size === 2) gap = spread() }, { signal })
   addEventListener('pointermove', e => {
@@ -128,8 +128,8 @@ function listen(area: HTMLElement, { turn, zoom }: Gestures): () => void {
     if (!last) return
     fingers.set(e.pointerId, e)
     if (fingers.size === 1) turn(e.clientX - last.clientX, e.clientY - last.clientY)
-    if (fingers.size === 2) { const now = spread(); if (gap && now) pinch(gap / now); gap = now }
+    if (fingers.size === 2) { const now = spread(); if (gap && now) pinch(gap / now, e.timeStamp); gap = now }
   }, { signal })
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => fingers.delete(e.pointerId), { signal })
-  return () => { off.abort(); clearTimeout(quiet) }
+  return () => off.abort()
 }
