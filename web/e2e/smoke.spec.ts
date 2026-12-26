@@ -64,7 +64,8 @@ test('the code can be closed and opened again', async ({ page }) => {
   await open(page)
   const path = page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')
   await bubble(page, 'product-api').click()
-  const code = scene(page).getByText('export const cache')
+  // Any code will do: the sample session goes on to its next file while this test runs.
+  const code = scene(page).locator('pre')
   await expect(code).toBeVisible()
   await page.getByRole('button', { name: 'Close the code' }).click()
   await expect(code).toBeHidden()
@@ -74,12 +75,13 @@ test('the code can be closed and opened again', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Close the code' }).click()
   await scene(page).getByRole('button', { name: 'products.ts', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Close the code' })).toBeVisible()
+  await expect(code).toContainText('repo.page(cursor, 50)')
 })
 
 test('code has the colors of the terminal', async ({ page }) => {
   await open(page)
   await bubble(page, 'product-api').click()
+  await scene(page).getByRole('button', { name: 'cache.ts', exact: true }).click()
   const line = scene(page).locator('pre > span', { hasText: 'export const cache' })
   await expect(line).toHaveCSS('background-color', 'rgb(0, 27, 41)')
   await expect(line.getByText('export', { exact: true })).toHaveCSS('color', 'rgb(249, 38, 114)')
