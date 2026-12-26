@@ -4,7 +4,7 @@ See every AI coding session you have running, live, on one local page: what each
 
 > Early work in progress. The page runs on sample data. The part that reads real Claude Code sessions is next, so there is nothing to install yet.
 
-Every session is a universe in a glass bubble. Go in to see its planet, its helpers and the files it changed, then go closer to read an edit. The page is in Thai and English.
+Every session is a universe in a glass bubble. Go in to see its planet, its helpers and the files it changed, then go closer to read an edit. The page is in English, and one click turns it into Thai.
 
 Everything stays on your computer. Starminal sends no prompts, code or usage data anywhere.
 

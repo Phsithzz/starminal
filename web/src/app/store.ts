@@ -38,7 +38,7 @@ export const createApp = () => create<AppState>()((set, get) => ({
   selected: null,
   file: null,
   filter: 'all',
-  lang: readSaved('lang', ['th', 'en'], 'th'),
+  lang: readSaved('lang', ['th', 'en'], 'en'),
   layout: readSaved('layout', LAYOUTS, 'web'),
   alert: null,
 

@@ -93,3 +93,5 @@ describe('beats for the 3D scene', () => {
     expect(beatOf(at('a', 1, { type: 'usage' }))).toBeNull()
   })
 })
+
+test('the page starts in English', () => expect(app.getState().lang).toBe('en'))

@@ -24,6 +24,15 @@ const open = async (page: Page, lang: 'th' | 'en' = 'en') => {
   await page.goto('/')
 }
 
+test('a first visit is in English, and a choice of Thai stays after a reload', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByText('Weekly limit')).toBeVisible()
+  await page.getByRole('button', { name: 'TH', exact: true }).click()
+  await page.reload()
+  await expect(page.getByText('โควตารายสัปดาห์')).toBeVisible()
+})
+
 test('shows every session in the list and in the scene', async ({ page }) => {
   await open(page)
   await expect(cards(page)).toHaveCount(8)

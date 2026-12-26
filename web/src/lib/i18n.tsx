@@ -70,7 +70,7 @@ const en: typeof th = {
 
 export const TEXT = { th, en }
 
-const LangContext = createContext<Lang>('th')
+const LangContext = createContext<Lang>('en')
 export const LangProvider = LangContext.Provider
 export const useLang = () => useContext(LangContext)
 export const useText = () => TEXT[useLang()]
