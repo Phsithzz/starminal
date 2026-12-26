@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+/* The design system: every color, font and shadow of the page is named here. */
+@theme {
+  --color-ink: #0a0613;
+  --color-page: #120b20;
+  --color-panel: #1b1230;
+  --color-paper: #fff9ea;
+  --color-mute: #bdb3d1;
+  --color-soft: #dcd4ea;
+  --color-cap: #ffdf6b;
+  --color-cap-ink: #17110a;
+  --color-brand: #e3203c;
+  --color-brand-deep: #8d1238;
+  --color-wait: #ffb01f;
+  --color-good: #17b63a;
+  --color-bad: #ff4a4a;
+  --color-added: #77e68c;
+  --color-removed: #ff9a94;
+
+  --font-sans: 'IBM Plex Sans Thai', 'Leelawadee UI', sans-serif;
+  --font-hero: 'Kanit', 'Leelawadee UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Sans Thai', monospace;
+
+  --text-sm: 13px;
+  --text-base: 15px;
+
+  --shadow-comic: 7px 7px 0 rgb(0 0 0 / 0.6);
+  --text-shadow-comic: 2px 2px 0 #000;
+
+  --breakpoint-wide: 861px;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-ink font-sans text-base text-paper; }
+  button { @apply cursor-pointer text-start; }
+  :focus-visible { outline: 3px solid var(--color-cap); outline-offset: 2px; }
+}
+
+/* A slanted shape for anything that measures or switches. */
+@utility slant { transform: skewX(-24deg); }
+
+@utility thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3a2a5c transparent;
+}
+
+@utility cut-corners { clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+@utility crumb { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+@utility crumb-first { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+@utility burst {
+  clip-path: polygon(50% 0, 59% 21%, 76% 5%, 75% 27%, 97% 22%, 84% 42%, 100% 55%, 82% 62%, 90% 86%, 68% 76%, 60% 100%, 47% 80%, 31% 97%, 29% 75%, 7% 84%, 18% 61%, 0 49%, 18% 40%, 6% 17%, 29% 26%, 33% 4%);
+}
+
+/* The red banner. It runs down instead of across on a narrow screen. */
+@utility banner {
+  --dots: radial-gradient(circle, rgb(0 0 0 / 0.26) 1.3px, transparent 1.6px) 0 0 / 7px 7px;
+  background: var(--dots), linear-gradient(170deg, var(--color-brand) 0 44%, var(--color-page) 44.4%);
+  @variant wide {
+    background: var(--dots), linear-gradient(100deg, var(--color-brand) 0 37%, var(--color-brand-deep) 37.1% 40%, var(--color-page) 40.1%);
+  }
+}
+
+/* A card and its planet are painted with the colors of that session's world. */
+@utility world-card { background-color: var(--color-panel); background-image: radial-gradient(circle, rgb(0 0 0 / 0.3) 1.4px, transparent 1.7px), linear-gradient(115deg, var(--color-panel) 45%, var(--world)); background-size: 8px 8px, 100% 100%; }
+@utility world-card-open { background-image: radial-gradient(circle, rgb(0 0 0 / 0.3) 1.4px, transparent 1.7px), linear-gradient(115deg, var(--world), var(--color-panel) 85%); background-size: 8px 8px, 100% 100%; }
+@utility world-planet { background: radial-gradient(circle at 34% 30%, var(--glow) 6%, var(--world) 52%, var(--color-ink) 88%); box-shadow: 0 0 34px -4px var(--glow); }
+
+@keyframes pow {
+  0% { transform: scale(0.3) rotate(-14deg); }
+  14% { transform: scale(1.18) rotate(-7deg); }
+  24%, 100% { transform: rotate(-7deg); }
+}
+@utility animate-pow {
+  animation: pow 1.7s both;
+  @media (prefers-reduced-motion: reduce) { animation: none; transform: rotate(-7deg); }
+}

@@ -1,0 +1,27 @@
+import type { Session } from '@starminal/shared'
+import { useEffect, useRef } from 'react'
+import { useText } from '../lib/i18n'
+import { matches, sortForList, type Filter } from '../lib/sessions'
+import { Caption } from './kit/Caption'
+import { SessionCard } from './SessionCard'
+
+type Props = { sessions: Session[]; now: number; filter: Filter; selected: string | null; onPick(id: string | null): void }
+
+export function SessionList({ sessions, now, filter, selected, onPick }: Props) {
+  const text = useText()
+  const open = useRef<HTMLLIElement>(null)
+  useEffect(() => open.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [selected])
+
+  const shown = sortForList(sessions).filter(s => matches(filter, s))
+  if (!sessions.length) return <div className="p-3"><Caption title={text.empty.title}>{text.empty.body}</Caption></div>
+  if (!shown.length) return <p className="p-5 text-mute">{text.empty.filtered}</p>
+  return (
+    <ul className="grid gap-2.5 p-3">
+      {shown.map(s => (
+        <li key={s.id} ref={s.id === selected ? open : null} className="min-w-0 scroll-mt-19">
+          <SessionCard session={s} now={now} open={s.id === selected} onToggle={() => onPick(s.id === selected ? null : s.id)} />
+        </li>
+      ))}
+    </ul>
+  )
+}

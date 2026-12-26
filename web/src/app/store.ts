@@ -5,7 +5,7 @@ import { sendBeat } from '../lib/beat'
 import type { Lang } from '../lib/i18n'
 import { readSaved, save } from '../lib/saved'
 import { LAYOUTS, type Filter, type LayoutMode } from '../lib/sessions'
-import type { Link } from '../source/types'
+import type { Link } from '../lib/link'
 import { beatOf } from './beats'
 
 type AppState = {

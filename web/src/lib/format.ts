@@ -18,4 +18,7 @@ export function limitView(limit: Limit, now: number): { percent: number | null; 
   return resetIn > 0 ? { percent: Math.round(limit.percentUsed), resetIn } : { percent: null, resetIn: null }
 }
 
+/** A long path keeps its file name, which says more than its first folders. Commands stay as they are. */
+export const shortTarget = (target: string) => (target.length > 44 && !target.includes(' ') && target.includes('/') ? `…/${baseName(target)}` : target)
+
 export const baseName = (path: string) => path.split('/').at(-1) ?? path

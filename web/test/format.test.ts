@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { duration, limitView } from '../src/lib/format'
+import { duration, limitView, shortTarget } from '../src/lib/format'
 import { TEXT } from '../src/lib/i18n'
 
 const S = 1000, M = 60 * S, H = 60 * M
@@ -28,6 +28,12 @@ test('after the reset the old percent is not shown as if it were current', () =>
 test('a limit without a reset time still shows its percent', () => {
   expect(limitView({ kind: 'x', percentUsed: 8 }, 0)).toEqual({ percent: 8, resetIn: null })
 })
+
+test.each([
+  ['src/SearchPage.tsx', 'src/SearchPage.tsx'],
+  ['packages/server/src/configuration/environment/loadPaymentConfiguration.ts', '…/loadPaymentConfiguration.ts'],
+  ['npm test -- --run --reporter verbose packages/server', 'npm test -- --run --reporter verbose packages/server'],
+])('%s is shown as %s', (target, shown) => expect(shortTarget(target)).toBe(shown))
 
 /** Every text, with functions called on sample values. */
 const flat = (o: object, path = ''): [string, string][] =>
