@@ -2,6 +2,8 @@
 
 See every AI coding session you have running, live, on one local page: what each one is doing, which one needs you, and how much of your plan is left.
 
+![Starminal with eight sample sessions: a card for each on the left, and each as a glass bubble in space on the right. One is yellow because it needs an answer.](docs/starminal.jpg)
+
 > Early work in progress. It works with Claude Code. It is used on Windows and tested on Linux, but nobody has tried it on a Mac yet.
 
 Every session is a universe in a glass bubble. Go in to see its planet, its helpers and the files it changed, then go closer to read an edit. The page is in English, and one click turns it into Thai.
@@ -39,6 +41,8 @@ Type `/starminal:open` in any Claude Code session. The page opens in your browse
 **On the left, one card for each session.** It shows your last prompt, where the session runs, what it is doing right now and for how long. Sessions that need you stand on top with a yellow border, and the browser tab counts them too. The buttons above the cards show only the sessions that work, need you or are done.
 
 **On the right, the same sessions as universes.**
+
+![Going into a session, reading its code on the whole screen, coming back out and changing to the tower.](docs/starminal.gif)
 
 | To do this | Do that |
 | --- | --- |
@@ -91,6 +95,7 @@ This opens the page with made-up sessions. Add `/#cards` to the address to see t
 | `npm run e2e` | Tests the built page in your installed Chrome |
 | `npm run typecheck` | Checks the types |
 | `npm run build` | Builds the page into `web/dist`, then both plugins into their `dist` folders |
+| `npm run pictures` | Takes the pictures of this README again, from the page you built last. It needs Chrome |
 | `claude plugin marketplace add ./plugin` | Installs from this folder instead of GitHub, so every session uses what you built last |
 | `claude --plugin-dir plugin/starminal` | Starts one session with the plugin from this folder, without an install |
 
@@ -159,7 +164,8 @@ web/                 The page
   test/              Tests for the logic
   e2e/               Tests that click through the page in Chrome
 
-scripts/             Small tools for development, and the build and release of the plugins
+scripts/             Small tools for development, the build and release of the plugins, and the pictures
+docs/                The pictures of this README
 .claude-plugin/      The list of plugins that Claude Code reads from GitHub
 .github/workflows/   The checks GitHub runs on every push, and the release for every tag
 ```

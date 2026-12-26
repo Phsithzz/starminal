@@ -17,10 +17,13 @@
     "build": "npm run build -w web && npm run build -w plugin",
     "test": "npm test --workspaces --if-present",
     "e2e": "npm run e2e -w web",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "pictures": "node scripts/pictures.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0",
     "rolldown": "^1.6.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
