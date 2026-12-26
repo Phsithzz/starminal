@@ -5,13 +5,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openHome, type Home } from '../src/home'
 import { serve, type Running } from '../src/serve'
+import { takePort } from '../src/single'
 
 let home: Home, port: number
 const open: { stop(): unknown }[] = []
-/** A free place with room for the next ports after it. */
+/** A free place with room for the next ports after it. Windows keeps blocks of the ports from 49152 on for itself. */
 beforeEach(() => {
   home = openHome(join(mkdtempSync(join(tmpdir(), 'starminal-')), 'home'))
-  port = 40_000 + Math.floor(Math.random() * 20_000)
+  port = 40_000 + Math.floor(Math.random() * 9_000)
 })
 afterEach(async () => { for (const s of open.splice(0)) await s.stop() })
 
@@ -77,6 +78,19 @@ test('one that runs on another port is found', async () => {
 test('old notes about a server that is gone do not matter', async () => {
   writeFileSync(home.infoFile, JSON.stringify({ port: port + 5, pid: 1, version: '9.9.9' }))
   expect((await start())!.port).toBe(port)
+})
+
+test('a whole block of ports that the system keeps for itself is no reason to give up', async () => {
+  const server = createServer(), listen = server.listen.bind(server) as (...args: unknown[]) => Server
+  server.listen = ((p: number, ...rest: unknown[]) => {
+    if (p < port || p >= port + 100) return listen(p, ...rest)
+    queueMicrotask(() => server.emit('error', Object.assign(new Error('kept'), { code: 'EACCES' })))
+    return server
+  }) as typeof server.listen
+  open.push({ stop: () => server.close() })
+  const taken = await takePort(server, { home, port, version: '1.0.0' })
+  expect(taken).not.toBeNull()
+  expect(server.address()).toMatchObject({ port: taken })
 })
 
 test('stops by itself when nobody needs it, and not before', async () => {

@@ -4,6 +4,8 @@ import type { Home } from './home'
 import { idOf } from './http'
 
 const PORTS_TO_TRY = 10
+/** Windows may keep a whole block of ports for itself. The next ones to try are far away from it. */
+const FAR = 20_000
 const TRIES = 200
 const ANSWER_WITHIN = 1500
 
@@ -20,7 +22,8 @@ export async function takePort(server: Server, { home, port, version }: { home: 
       await askToQuit(noted, home)
     }
   }
-  for (let p = port; p < port + PORTS_TO_TRY; p++) {
+  const near = Array.from({ length: PORTS_TO_TRY }, (_, i) => port + i)
+  for (const p of [...near, ...near.map(n => n - FAR).filter(n => n > 1023)]) {
     for (let i = 0; i < TRIES; i++) {
       const result = await listen(server, p)
       if (result === 'ok') return p
