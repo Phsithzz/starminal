@@ -77,6 +77,15 @@ test('the code can be closed and opened again', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Close the code' })).toBeVisible()
 })
 
+test('code has the colors of the terminal', async ({ page }) => {
+  await open(page)
+  await bubble(page, 'product-api').click()
+  const line = scene(page).locator('pre > span', { hasText: 'export const cache' })
+  await expect(line).toHaveCSS('background-color', 'rgb(0, 27, 41)')
+  await expect(line.getByText('export', { exact: true })).toHaveCSS('color', 'rgb(249, 38, 114)')
+  await expect(line.getByText('const', { exact: true })).toHaveCSS('color', 'rgb(102, 217, 239)')
+})
+
 /** One turn of the wheel at a point, `late` ms after the page was too busy to look. */
 const zoom = (page: Page, x: number, y: number, deltaY: number, late = 0) => page.evaluate(async o => {
   const target = document.elementFromPoint(o.x, o.y)!

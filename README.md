@@ -133,6 +133,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | The red header and the limits | `web/src/ui/Header.tsx`, `LimitMeter.tsx` |
 | The filter above the cards | `web/src/ui/FilterBar.tsx` |
 | The panel that shows an edit | `web/src/ui/FilePanel.tsx` |
+| The colors of code | `--color-code-…` in `web/src/index.css`, and which word gets which in `web/src/lib/paint.ts` |
 | The zoom out button, the path and the layout switch | `web/src/ui/StageControls.tsx` |
 | The "needs you" message | `web/src/ui/Toast.tsx` |
 | Bars, switches and the yellow caption box | `web/src/ui/kit/` |

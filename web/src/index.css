@@ -15,8 +15,20 @@
   --color-wait: #ffb01f;
   --color-good: #17b63a;
   --color-bad: #ff4a4a;
-  --color-added: #77e68c;
-  --color-removed: #ff9a94;
+  /* Code looks as it does in the terminal. */
+  --color-added: #51a0c8;
+  --color-added-line: #001b29;
+  --color-removed: #de7171;
+  --color-removed-line: #3d0100;
+  --color-code: #cccccc;
+  --color-code-changed: #f8f8f2;
+  --color-code-word: #f92672;
+  --color-code-make: #66d9ef;
+  --color-code-name: #a6e22e;
+  --color-code-given: #fd971f;
+  --color-code-text: #e6db74;
+  --color-code-value: #be84ff;
+  --color-code-note: #999580;
 
   /* The files are in fonts.css. The first name has the Latin letters, the second the Thai ones. */
   --font-sans: 'Playpen Sans', 'Mali Thai', 'Leelawadee UI', sans-serif;

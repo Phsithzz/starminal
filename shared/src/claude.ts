@@ -1,5 +1,5 @@
 import { isSecretPath, maskSecrets } from './privacy'
-import type { App, Ask, Change, ChangeBody, FileChange, Line, PlanItem, Step } from './types'
+import { GAP, type App, type Ask, type Change, type ChangeBody, type FileChange, type Line, type PlanItem, type Step } from './types'
 
 const MAX_LINES = 400
 const MAX_LINE = 400
@@ -183,7 +183,7 @@ function linesOf(input: Raw, response: Raw): Line[] {
 
 function linesOfHunks(hunks: Raw[]): Line[] {
   return hunks.filter(h => Array.isArray(h?.lines)).flatMap((hunk, i) => [
-    ...(i ? [{ sign: ' ', text: '⋯' } satisfies Line] : []),
+    ...(i ? [{ sign: ' ', text: GAP } satisfies Line] : []),
     ...(hunk.lines as string[]).filter(l => !l.startsWith('\\')).map(l => ({ sign: (l[0] ?? ' ') as Line['sign'], text: l.slice(1, MAX_LINE) })),
   ])
 }
