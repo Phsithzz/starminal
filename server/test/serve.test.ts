@@ -37,7 +37,8 @@ test('five that start together end up as one', async () => {
   const running = all.filter(r => r !== null)
   expect(running).toHaveLength(1)
   expect(running[0]!.port).toBe(port)
-  expect(info()).toEqual({ port, pid: process.pid, version: '1.0.0' })
+  const { id } = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json() as { id: string }
+  expect(info()).toEqual({ port, pid: process.pid, version: '1.0.0', id })
 })
 
 test('a newer version takes the place of an older one, and keeps what it just heard', async () => {

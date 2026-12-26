@@ -48,12 +48,13 @@ export async function state(): Promise<State> {
 }
 
 /** Stands in for the server and keeps what it is sent. */
-export async function listen(answer: (send: (status: number) => void) => void = send => send(204)) {
-  const bodies: string[] = []
+export async function listen(answer: (send: (status: number) => void) => void = send => send(204), id = idOf(home.token)) {
+  const bodies: string[] = [], keys: string[] = []
   const server = createServer((req, res) => {
     let body = ''
+    if (req.headers.authorization) keys.push(req.headers.authorization)
     req.on('data', d => { body += d }).on('end', () => {
-      if (req.url === '/api/health') return res.end(JSON.stringify({ app: 'starminal', version: VERSION, id: idOf(home.token) }))
+      if (req.url === '/api/health') return res.end(JSON.stringify({ app: 'starminal', version: VERSION, id }))
       bodies.push(body)
       answer(status => res.writeHead(status).end())
     })
@@ -61,5 +62,5 @@ export async function listen(answer: (send: (status: number) => void) => void = 
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
   after.push(() => { server.closeAllConnections(); server.close() })
   writeFileSync(home.infoFile, JSON.stringify({ port: (server.address() as AddressInfo).port, pid: 1, version: VERSION }))
-  return { bodies, changes: () => bodies.flatMap(b => JSON.parse(b) as Change[]) }
+  return { bodies, keys, changes: () => bodies.flatMap(b => JSON.parse(b) as Change[]) }
 }

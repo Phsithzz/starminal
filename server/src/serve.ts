@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { watchClaude } from './claudeList'
 import { PORT, type Home } from './home'
-import { createApp } from './http'
+import { createApp, idOf } from './http'
 import { createHub, type Hub } from './hub'
 import { readSaved, saveSoon } from './save'
 import { takePort } from './single'
@@ -36,7 +36,7 @@ export async function serve({ home, version, port: wanted = PORT, webDir, idleMs
     server.closeAllConnections()
   })
   server.on('request', createApp({ hub, token: home.token, version, webDir, onQuit: stop }))
-  writeFileSync(home.infoFile, JSON.stringify({ port, pid: process.pid, version }))
+  writeFileSync(home.infoFile, JSON.stringify({ port, pid: process.pid, version, id: idOf(home.token) }))
 
   let neededAt = Date.now()
   const stopList = list && watchClaude(hub, { list, isNeeded: () => pages() > 0 })

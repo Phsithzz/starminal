@@ -5,10 +5,11 @@ const KEY = 'k'.repeat(43)
 const MEASURE = { context: { percent: 9, tokens: 86383 }, rateLimits: [{ kind: 'five_hour', percentUsed: 43, resetsAt: '2026-12-26T12:00:00.000Z' }], cost: { usd: 0.4 }, changed: ['context'] }
 
 /** The parts of Claude Code that the module uses. */
-function engine(more: { files?: Record<string, string>; env?: Record<string, string>; fetch?: () => Promise<{ status: number }> } = {}) {
-  const files = more.files ?? { 'C:\\Users\\me/.starminal/token': KEY, 'C:\\Users\\me/.starminal/server.json': '{"port":47705}' }
+function engine(more: { files?: Record<string, string>; env?: Record<string, string>; fetch?: () => Promise<{ status: number }>; health?: string } = {}) {
+  const files = more.files ?? { 'C:\\Users\\me/.starminal/token': KEY, 'C:\\Users\\me/.starminal/server.json': '{"port":47705,"id":"mine"}' }
   const env: Record<string, string> = more.env ?? { USERPROFILE: 'C:\\Users\\me', HOME: '/c/Users/me' }
-  const fetched = vi.fn(more.fetch ?? (async () => ({ status: 204 })))
+  const answer = more.fetch ?? (async (url: string) => url.endsWith('/health') ? { status: 200, text: more.health ?? '{"app":"starminal","id":"mine"}' } : { status: 204 })
+  const fetched = vi.fn(answer as (url: string, init?: object) => Promise<{ status: number }>)
   const hooks: Record<string, Function> = {}
   register(((name: string, hook: Function) => { hooks[name] = hook }) as never)
   const $ = {
@@ -21,7 +22,7 @@ function engine(more: { files?: Record<string, string>; env?: Record<string, str
     const next = vi.fn(async (x: object) => ({ echo: x }))
     return { result: await hooks[name]!($, e, next), next }
   }
-  const sent = () => fetched.mock.calls.map(([url, init]: any) => ({ url, key: init.headers.Authorization, changes: JSON.parse(init.body) }))
+  const sent = () => fetched.mock.calls.filter(([, init]: any) => init?.headers).map(([url, init]: any) => ({ url, key: init.headers.Authorization, changes: JSON.parse(init.body) }))
   return { hooks, fire, sent, fetched }
 }
 
@@ -62,9 +63,17 @@ test('sends nothing when the port is not a port', async () => {
   expect(fetched).not.toHaveBeenCalled()
 })
 
+test('sends neither numbers nor the key to another program on the port', async () => {
+  for (const health of ['{"app":"starminal","id":"other"}', 'hello', '']) {
+    const { fire, sent } = engine({ health })
+    await fire('session.measure', MEASURE)
+    expect(sent()).toEqual([])
+  }
+})
+
 test('finds the folder on every system, or where the user put it', async () => {
   for (const [env, dir] of [[{ HOME: '/home/me' }, '/home/me/.starminal'], [{ HOME: '/home/me', STARMINAL_HOME: '/data/s' }, '/data/s']] as const) {
-    const { fire, sent } = engine({ env, files: { [`${dir}/token`]: KEY, [`${dir}/server.json`]: '{"port":47700}' } })
+    const { fire, sent } = engine({ env, files: { [`${dir}/token`]: KEY, [`${dir}/server.json`]: '{"port":47700,"id":"mine"}' } })
     await fire('session.state', { status: 'idle' })
     expect(sent()).toHaveLength(1)
   }

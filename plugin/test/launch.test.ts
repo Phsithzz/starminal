@@ -33,6 +33,13 @@ describe('a server that does not help', () => {
     expect(bodies).toHaveLength(1)
   })
 
+  test('another program on the port gets neither the event nor the key', async () => {
+    const { bodies, keys } = await listen(send => send(200), 'someone else')
+    expect(await send(prompt('a'))).toMatchObject({ code: 0, output: '' })
+    expect({ bodies, keys }).toEqual({ bodies: [], keys: [] })
+    await expect.poll(async () => (await state()).sessions).toHaveLength(1)
+  })
+
   test('one that cannot start is given up at once and left alone for a while', async () => {
     mkdirSync(home.infoFile)
     const first = await send(prompt('a'))

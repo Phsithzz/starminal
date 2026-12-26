@@ -2,6 +2,7 @@ import { closeSync, openSync, readSync } from 'node:fs'
 import { fromClaude, parentOf } from '@starminal/shared'
 import type { Change } from '@starminal/shared'
 import { openHome, type Home } from '@starminal/server/home'
+import { look } from '@starminal/server/single'
 import { ensureServer, portOf, startServer } from './launch'
 
 /**
@@ -30,12 +31,14 @@ async function run() {
 
 /** `gone` means that surely nobody got the changes, so they can be sent again. */
 async function post(home: Home, changes: Change[]): Promise<'sent' | 'gone' | 'unknown'> {
+  const port = portOf(home)
+  // The server may be gone, and another program may have its port by now. That one gets no prompt and no key.
+  if (typeof await look(port, home) !== 'object') return 'gone'
   try {
-    const res = await fetch(`http://127.0.0.1:${portOf(home)}/api/changes`, {
+    const res = await fetch(`http://127.0.0.1:${port}/api/changes`, {
       method: 'POST', headers: { Authorization: `Bearer ${home.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(changes), signal: AbortSignal.timeout(ANSWER_WITHIN),
     })
-    // Any other answer comes from a program that is not Starminal.
     return res.status === 204 ? 'sent' : 'gone'
   } catch (error) {
     return (error as { cause?: { code?: string } }).cause?.code === 'ECONNREFUSED' ? 'gone' : 'unknown'

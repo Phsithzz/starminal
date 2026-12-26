@@ -4,7 +4,7 @@ import { fromClaude } from '@starminal/shared'
 type Engine = {
   env: { get(name: string): Promise<string | undefined> }
   fs: { read(path: string): Promise<string> }
-  http: { fetch(url: string, init: object): Promise<unknown> }
+  http: { fetch(url: string, init?: object): Promise<{ text: string }> }
   session: { id(): Promise<string>; cwd(): Promise<string> }
 }
 type Hook = <E, R>($: Engine, e: E, next: (e: E) => Promise<R>) => Promise<R>
@@ -28,8 +28,11 @@ async function send($: Engine, hook_event_name: string, e: unknown) {
     // On Windows, Git Bash gives HOME in a form that only it understands.
     const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
     const dir = (await $.env.get('STARMINAL_HOME')) ?? `${home}/.starminal`
-    const { port } = JSON.parse(await $.fs.read(`${dir}/server.json`))
+    const { port, id } = JSON.parse(await $.fs.read(`${dir}/server.json`))
     if (!Number.isInteger(port)) return
+    // The server may be gone, and another program may have its port by now.
+    const health = await $.http.fetch(`http://127.0.0.1:${port}/api/health`, { timeoutMs: 1500 })
+    if (!id || JSON.parse(health.text).id !== id) return
     const key = await $.fs.read(`${dir}/token`)
     const changes = fromClaude({ hook_event_name, session_id: await $.session.id(), cwd: await $.session.cwd(), e }, Date.now())
     await $.http.fetch(`http://127.0.0.1:${port}/api/changes`, {
