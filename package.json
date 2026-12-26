@@ -5,6 +5,7 @@
   "license": "MIT",
   "workspaces": [
     "shared",
+    "server",
     "web"
   ],
   "engines": {

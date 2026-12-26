@@ -6,6 +6,7 @@ const ROOT = resolve(import.meta.dirname, '../..')
 /** Folder → the project folders it may import from. The inner layers do not know the outer ones. */
 const RULES: Record<string, string[]> = {
   'shared/src': ['shared/src'],
+  'server/src': ['server/src', 'shared/src'],
   'web/src/lib': ['web/src/lib', 'shared/src'],
   'web/src/source': ['web/src/source', 'web/src/lib', 'shared/src'],
   'web/src/ui/kit': ['web/src/ui/kit'],
@@ -16,7 +17,7 @@ const RULES: Record<string, string[]> = {
 const layerOf = (file: string) => Object.keys(RULES).filter(l => file.startsWith(l + '/')).sort((a, b) => b.length - a.length)[0]
 const inside = (file: string, folders: string[]) => folders.some(f => file.startsWith(f + '/'))
 
-const files = ['shared/src', 'web/src'].flatMap(dir =>
+const files = ['shared/src', 'server/src', 'web/src'].flatMap(dir =>
   readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f)).map(f => `${dir}/${f.replace(/\\/g, '/')}`))
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
 const importsOf = (file: string) => [...read(file).matchAll(/^(?:import\s*'|(?:import|export|\}).*\sfrom\s*')([^']+)'|\bimport\('([^']+)'\)/gm)].map(m => (m[1] ?? m[2])!)
@@ -36,6 +37,11 @@ test('layers import only from the layers below them', () => {
 
 test('the shared layer uses no library, DOM or Node module', () => {
   expect(files.filter(f => f.startsWith('shared/')).flatMap(f => importsOf(f).filter(p => !p.startsWith('.')).map(p => `${f} → ${p}`))).toEqual([])
+})
+
+test('the server uses only what comes with Node', () => {
+  const others = files.filter(f => f.startsWith('server/')).flatMap(f => importsOf(f).filter(p => !/^(\.|node:|@starminal\/shared$)/.test(p)).map(p => `${f} → ${p}`))
+  expect(others).toEqual([])
 })
 
 test('components take their colors from the design system', () => {

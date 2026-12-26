@@ -1,0 +1,9 @@
+{
+  "name": "@starminal/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./home": "./src/home.ts", "./single": "./src/single.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": { "@starminal/shared": "^0.0.0" }
+}
