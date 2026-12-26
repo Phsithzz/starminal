@@ -84,6 +84,7 @@ describe('beats for the 3D scene', () => {
   test('starts, edits and test results become beats', () => {
     expect(beatOf(at('a', 1, { type: 'step', step: { kind: 'read', target: 'x' } }))).toEqual({ session: 'a', kind: 'read' })
     expect(beatOf(at('a', 1, edit('x')))).toEqual({ session: 'a', kind: 'edit' })
+    expect(beatOf(at('a', 1, { type: 'file', file: { path: 'x', added: 1, removed: 0, at: 0, patch: [] } }))).toEqual({ session: 'a', kind: 'edit' })
     expect(beatOf(at('a', 1, { type: 'stepEnd', ok: false, step: { kind: 'test', target: 'x' } }))).toEqual({ session: 'a', kind: 'test', ok: false })
   })
 

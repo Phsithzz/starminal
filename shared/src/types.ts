@@ -79,6 +79,8 @@ export type ChangeBody =
   | { type: 'prompt'; text: string }
   | { type: 'step'; step: Step; agent?: string }
   | { type: 'stepEnd'; step: Step; ok: boolean; tool?: string; file?: FileChange; agent?: string }
+  /** A file that something other than an edit step changed, such as a command. */
+  | { type: 'file'; file: FileChange }
   | { type: 'ask'; ask: Ask }
   | { type: 'waiting' }
   | { type: 'working' }

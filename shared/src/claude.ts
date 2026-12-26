@@ -40,7 +40,7 @@ function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
       return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, cwd), ...agent }]
     case 'PostToolUse':
       if (planOf(tool, input)) return []
-      return [{ type: 'stepEnd', tool, ...agent, ...result(tool, input, raw.tool_response ?? {}, cwd, at) }]
+      return [{ type: 'stepEnd', tool, ...agent, ...result(tool, input, raw.tool_response ?? {}, cwd, at) }, ...shellEdits(raw.tool_response?.bashEditDiff, cwd, at)]
     case 'PostToolUseFailure': {
       const step = stepOf(tool, input, cwd)
       return [{ type: 'stepEnd', tool, ok: false, ...agent, step: raw.is_interrupt && step.kind === 'test' ? { ...step, kind: 'run' } : step }]
@@ -150,8 +150,18 @@ function shortPath(path: string, cwd: string): string {
 }
 
 function fileOf(input: Raw, response: Raw, cwd: string, at: number): FileChange {
-  const full = String(input.file_path ?? input.notebook_path ?? response.filePath ?? '')
-  const lines = linesOf(input, response)
+  return changeOf(String(input.file_path ?? input.notebook_path ?? response.filePath ?? ''), linesOf(input, response), cwd, at)
+}
+
+/** Claude often edits with a script. Claude Code then tells which files the command changed, in auto mode at least. */
+function shellEdits(diff: Raw | undefined, cwd: string, at: number): ChangeBody[] {
+  const files: Raw[] = Array.isArray(diff?.files) ? diff.files : []
+  return files.filter(f => typeof f?.filePath === 'string' && Array.isArray(f.hunks))
+    .map(f => ({ lines: linesOfHunks(f.hunks), path: f.filePath as string })).filter(f => f.lines.length)
+    .map(f => ({ type: 'file', file: changeOf(f.path, f.lines, cwd, at) }))
+}
+
+function changeOf(full: string, lines: Line[], cwd: string, at: number): FileChange {
   const count = (sign: Line['sign']) => lines.filter(l => l.sign === sign).length
   const hidden = isSecretPath(full)
   return {
@@ -168,7 +178,11 @@ function linesOf(input: Raw, response: Raw): Line[] {
     const text = String(response.content ?? input.content ?? input.new_source ?? '').replace(/\r?\n$/, '')
     return text ? text.split(/\r?\n/).map(t => ({ sign: '+', text: t.slice(0, MAX_LINE) })) : []
   }
-  return hunks.flatMap((hunk, i) => [
+  return linesOfHunks(hunks)
+}
+
+function linesOfHunks(hunks: Raw[]): Line[] {
+  return hunks.filter(h => Array.isArray(h?.lines)).flatMap((hunk, i) => [
     ...(i ? [{ sign: ' ', text: '⋯' } satisfies Line] : []),
     ...(hunk.lines as string[]).filter(l => !l.startsWith('\\')).map(l => ({ sign: (l[0] ?? ' ') as Line['sign'], text: l.slice(1, MAX_LINE) })),
   ])

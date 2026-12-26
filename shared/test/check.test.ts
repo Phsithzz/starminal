@@ -23,6 +23,12 @@ describe('changes from another program', () => {
     }
   })
 
+  test('a changed file needs a file', () => {
+    const file = { path: 'a.ts', added: 1, removed: 0, at: NOW, patch: [{ sign: '+', text: 'x' }] }
+    expect(read({ ...base, type: 'file', file })).toEqual({ ...base, type: 'file', file })
+    expect(read({ ...base, type: 'file' })).toBeNull()
+  })
+
   test('unknown fields are dropped', () => {
     expect(read({ ...base, type: 'prompt', text: 'x', extra: 1, app: 'toaster', tool: {} })).toEqual({ ...base, type: 'prompt', text: 'x' })
   })

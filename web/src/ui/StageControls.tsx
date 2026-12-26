@@ -17,7 +17,11 @@ export function StageControls({ session, file, layout, sceneFailed, onAll, onSes
     ...(session ? [{ name: nameOf(session), go: onSession }] : []),
     ...(session && file ? [{ name: baseName(file), go: () => {} }] : []),
   ]
-  const hint = sceneFailed ? text.noScene : !session ? text.hint.all : file ? text.hint.file : text.hint.session
+  const hint = sceneFailed ? text.noScene
+    : !session ? text.hint.all
+    : session.seenOnly ? text.hint.seenOnly
+    : !session.files.length ? text.hint.noFiles
+    : file ? text.hint.file : text.hint.session
   return (
     <>
       <nav aria-label={text.label.path} className={`absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] flex-wrap gap-0.5 wide:top-4 wide:left-4.5 ${session ? 'flex' : 'hidden wide:flex'}`}>

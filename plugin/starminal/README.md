@@ -4,7 +4,7 @@ See every AI coding session on this computer live on one local page: what each o
 
 ## Use it
 
-Type `/starminal:open` in Claude Code. The page opens in your browser and follows every session you start after the install, in the terminal, in VS Code and in the desktop app. Sessions that were already open show only their name and status until you restart them.
+Type `/starminal:open` in Claude Code. The page opens in your browser and follows every session you start after the install, in the terminal, in VS Code and in the desktop app. Sessions that were already open show only their name and status until you type `/reload-plugins` in them, or restart them.
 
 You need Node.js 20.19 or newer from https://nodejs.org.
 

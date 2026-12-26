@@ -104,8 +104,22 @@ test('a session from before Starminal says how to see more, also on a phone', as
   await page.setViewportSize({ width: 378, height: 800 })
   await page.goto(`${live.url}/#key=${live.home.token}`)
   await expect(cards(page)).toContainText('Opened before Starminal')
-  await expect(cards(page)).toContainText('Restart it to see details')
+  await expect(cards(page)).toContainText('Type /reload-plugins in it, or restart it')
   await expect(cards(page)).not.toContainText('unknown')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await page.screenshot({ path: 'test-results/old-session-phone.png' })
+})
+
+test('inside a planet without files the page says why there are none', async ({ page, live }) => {
+  await live.send('old-session', { type: 'seen', status: 'working', startedAt: Date.now() - 60_000 })
+  await live.send('new-session', { type: 'prompt', text: 'Fix the map' })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await cards(page).filter({ hasText: 'old-session' }).getByRole('button').click()
+  await expect(page.getByText('open before Starminal, so its files are not here')).toBeVisible()
+  await cards(page).filter({ hasText: 'new-session' }).getByRole('button').click()
+  await expect(page.getByText('No files changed yet')).toBeVisible()
+
+  await live.send('new-session', { type: 'file', file: { path: 'src/map.ts', added: 1, removed: 0, at: Date.now(), patch: [{ sign: '+', text: 'const map = 1' }] } })
+  await expect(page.getByText('const map = 1')).toBeVisible()
+  await expect(page.getByText('Click a file name to look closer')).toBeVisible()
 })

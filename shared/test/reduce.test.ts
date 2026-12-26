@@ -60,6 +60,12 @@ describe('files', () => {
     expect(s.touched).toHaveLength(25)
   })
 
+  test('a file that a command changed is listed like any edit, and the command stays the current step', () => {
+    const s = one([{ type: 'step', step: { kind: 'run', target: 'python fix.py' } }, { type: 'file', file: file('a.ts', 2, 1) }, { type: 'file', file: file('b.ts') }])
+    expect(s).toMatchObject({ added: 3, removed: 1, touched: ['a.ts', 'b.ts'], now: { target: 'python fix.py' } })
+    expect(s.files.map(f => f.path)).toEqual(['b.ts', 'a.ts'])
+  })
+
   test('a failed step changes no file', () => {
     expect(one([{ ...edited('a.ts'), ok: false } as ChangeBody]).files).toEqual([])
   })

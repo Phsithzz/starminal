@@ -133,6 +133,37 @@ test('a question for the user means waiting at once, a permission may still be g
   expect(kinds('Bash', { command: 'ls' })).toEqual(['ask'])
 })
 
+describe('files that a shell command changed', () => {
+  const run = (bashEditDiff: object, command = 'python fix.py') => fromClaude({
+    session_id: 'a', cwd: 'C:\\work\\shop', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: '', bashEditDiff },
+  }, 7)
+
+  test('each one counts as an edit, after the command itself', () => {
+    const [step, changed, created, gone, ...rest] = run({
+      files: [
+        { filePath: 'C:\\work\\shop\\src\\a.ts', hunks: [{ lines: [' one', '-two', '+TWO'] }] },
+        { filePath: 'C:\\work\\shop\\n.txt', hunks: [{ lines: ['+new', '\\ No newline at end of file'] }], created: true },
+        { filePath: 'C:\\work\\shop\\old.txt', hunks: [{ lines: ['-x'] }], deleted: true },
+      ], moreFiles: 0,
+    })
+    expect(step).toMatchObject({ type: 'stepEnd', step: { kind: 'run', target: 'python fix.py' } })
+    expect(changed).toMatchObject({ session: 'a', at: 7, type: 'file', file: { path: 'src/a.ts', at: 7, added: 1, removed: 1, patch: [{ sign: ' ', text: 'one' }, { sign: '-', text: 'two' }, { sign: '+', text: 'TWO' }] } })
+    expect(created).toMatchObject({ type: 'file', file: { path: 'n.txt', added: 1, removed: 0, patch: [{ sign: '+', text: 'new' }] } })
+    expect(gone).toMatchObject({ type: 'file', file: { path: 'old.txt', added: 0, removed: 1 } })
+    expect(rest).toEqual([])
+  })
+
+  test('a secret file keeps its content to itself', () => {
+    const changes = run({ files: [{ filePath: 'C:\\work\\shop\\.env', hunks: [{ lines: ['+KEY=abc123'] }] }] })
+    expect(changes[1]).toMatchObject({ type: 'file', file: { path: '.env', hidden: true, patch: [] } })
+    expect(JSON.stringify(changes)).not.toContain('abc123')
+  })
+
+  test.each([[{}], [{ files: 'x' }], [{ files: [null, {}, { filePath: 'a' }, { filePath: 'b', hunks: [{}] }], unavailable: true }]])('%j gives no files', diff => {
+    expect(run(diff).filter(c => c.type === 'file')).toEqual([])
+  })
+})
+
 describe('a forked session', () => {
   const line = (sessions: object[]) => JSON.stringify({ type: 'derived-from', v: 1, sessionId: 'c', sessions })
   const file = (...lines: string[]) => ['{"type":"mode","mode":"normal"}', ...lines, '{"type":"user"}'].join('\n')

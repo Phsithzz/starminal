@@ -42,6 +42,10 @@ function readBody(raw: Raw): ChangeBody | null {
       const step = readStep(raw.step), file = readFile(raw.file)
       return step && { type: 'stepEnd', step, ok: raw.ok === true, ...(typeof raw.tool === 'string' && { tool: cut(raw.tool, MAX_ID) }), ...(file && { file }), ...agentOf(raw) }
     }
+    case 'file': {
+      const file = readFile(raw.file)
+      return file && { type: 'file', file }
+    }
     case 'ask': {
       const ask = record(raw.ask)
       if (!ask || !isOneOf(ask.kind, ['question', 'permission', 'other']) || typeof ask.text !== 'string') return null

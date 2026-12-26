@@ -19,7 +19,9 @@ claude plugin marketplace add .
 claude plugin install starminal@starminal
 ```
 
-Start a new Claude Code session and type `/starminal:open`. It follows every session you start from then on, in the terminal, in VS Code and in the desktop app. One that was open before shows only its name and status until you restart it.
+Start a new Claude Code session and type `/starminal:open`. It follows every session you start from then on, in the terminal, in VS Code and in the desktop app. One that was open before shows only its name and status until you type `/reload-plugins` in it, or restart it.
+
+Files that Claude changes with a shell command show up too when Claude Code reports them, which it does in auto mode. To have that in every mode, set `"bashEditDiffEnabled": true` in your Claude Code settings.
 
 There are two plugins, so you choose how much to allow:
 

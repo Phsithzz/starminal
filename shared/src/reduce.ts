@@ -1,4 +1,4 @@
-import type { Change, PlanItem, Session, State, Status } from './types'
+import type { Change, FileChange, PlanItem, Session, State, Status } from './types'
 
 export const MAX_FILES = 20
 const MINUTE = 60_000
@@ -66,6 +66,8 @@ function apply(s: Session, c: Change): Session {
       const next = answered ? to(s, 'working', c.at) : s
       return c.ok && c.file ? addFile(next, c.file) : { ...next }
     }
+    case 'file':
+      return addFile(s, c.file)
     case 'ask':
       return { ...s, ask: c.ask }
     case 'waiting':
@@ -110,7 +112,7 @@ function to(s: Session, status: Status, at: number): Session {
   }
 }
 
-function addFile(s: Session, file: NonNullable<Extract<Change, { type: 'stepEnd' }>['file']>): Session {
+function addFile(s: Session, file: FileChange): Session {
   return {
     ...s,
     files: [file, ...s.files.filter(f => f.path !== file.path)].slice(0, MAX_FILES),
