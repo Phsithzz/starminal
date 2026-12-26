@@ -1,6 +1,6 @@
 ---
 description: Open the Starminal page in your browser
-allowed-tools: Bash(node *), PowerShell(node *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/dist/open.mjs"), PowerShell(node "${CLAUDE_PLUGIN_ROOT}/dist/open.mjs")
 disable-model-invocation: true
 ---
 
