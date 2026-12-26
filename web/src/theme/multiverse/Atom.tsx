@@ -9,11 +9,11 @@ import { Label } from './Label'
 import { atomAt, GLOW, type Live, useStage } from './stage'
 
 const BALL = new IcosahedronGeometry(1, 2)
-const PAINT: Record<Line['sign'], string> = { '+': '#3fe070', '-': '#ff4d52', ' ': '#8f86a8' }
+const PAINT: Record<Line['sign'], string> = { '+': '#2fa8ee', '-': '#ff4d52', ' ': '#8f86a8' }
 
 type Props = { file: FileChange; slot: number; live: Live; glow: string; /** The user is inside this universe. */ inside: boolean; opened: boolean; onOpen?: () => void }
 
-/** A file as an atom. Green balls are lines added, red ones are lines removed. */
+/** A file as an atom. Blue balls are lines added, red ones are lines removed. */
 export function Atom({ file, slot, live, glow, inside, opened, onOpen }: Props) {
   const { clock, hover } = useStage()
   const atom = useRef<Group>(null!), core = useRef<InstancedMesh>(null!), label = useRef<Group>(null!)

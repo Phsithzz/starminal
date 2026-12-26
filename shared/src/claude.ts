@@ -1,5 +1,5 @@
 import { isSecretPath, maskSecrets } from './privacy'
-import { GAP, type App, type Ask, type Change, type ChangeBody, type FileChange, type Line, type PlanItem, type Step } from './types'
+import { GAP, MAX_SAYS, type App, type Ask, type Change, type ChangeBody, type FileChange, type Line, type PlanItem, type Step } from './types'
 
 const MAX_LINES = 400
 const MAX_LINE = 400
@@ -91,7 +91,11 @@ const clip = (text: string, max = MAX_TEXT) => {
   const flat = text.replace(/\s+/g, ' ').trim()
   return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
 }
-const says = (text: unknown): ChangeBody[] => (typeof text === 'string' && text.trim() ? [{ type: 'says', text: clip(text) }] : [])
+/** The last words keep their lines, because the page can show them whole. */
+function says(raw: unknown): ChangeBody[] {
+  const text = typeof raw === 'string' ? maskSecrets(raw.replace(/\r\n/g, '\n').trim()) : ''
+  return text ? [{ type: 'says', text: text.length > MAX_SAYS ? text.slice(0, MAX_SAYS - 1) + '…' : text }] : []
+}
 
 /* ---------- steps ---------- */
 

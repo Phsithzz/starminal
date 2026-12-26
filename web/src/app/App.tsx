@@ -27,7 +27,8 @@ export function App() {
   useEffect(() => { document.title = (waiting ? text.tab(waiting) : '') + 'Starminal' }, [waiting, text])
   useEffect(() => { document.documentElement.lang = app.lang }, [app.lang])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') useApp.getState().up() }
+    // A page over the whole screen closes first, and the level behind it stays.
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) useApp.getState().up() }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [])

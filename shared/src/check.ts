@@ -1,4 +1,4 @@
-import type { Change, ChangeBody, FileChange, Limit, PlanItem, Step } from './types'
+import { MAX_SAYS, type Change, type ChangeBody, type FileChange, type Limit, type PlanItem, type Step } from './types'
 
 const MINUTE = 60_000
 const MAX_ID = 200
@@ -33,7 +33,7 @@ function readBody(raw: Raw): ChangeBody | null {
     case 'start':
       return { type: 'start', ...(isId(raw.parentId) && { parentId: raw.parentId }) }
     case 'prompt': case 'says':
-      return typeof raw.text === 'string' ? { type: raw.type, text: cut(raw.text) } : null
+      return typeof raw.text === 'string' ? { type: raw.type, text: cut(raw.text, raw.type === 'says' ? MAX_SAYS : MAX_TEXT) } : null
     case 'step': {
       const step = readStep(raw.step)
       return step && { type: 'step', step, ...agentOf(raw) }

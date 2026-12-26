@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { EMPTY, fromClaude, parentOf, reduce, userWords } from '../src/index'
+import { EMPTY, fromClaude, MAX_SAYS, parentOf, reduce, userWords } from '../src/index'
 import type { Change, Session, State } from '../src/index'
 
 /** Real events, recorded from Claude Code 2.1.358 and cleaned by scripts/scrub-fixtures.mjs. */
@@ -190,6 +190,14 @@ describe('a forked session', () => {
 test('an interrupted turn is idle, a failed one says why', () => {
   expect(hook('Interrupt', { reason: 'stop' })).toMatchObject([{ type: 'idle' }])
   expect(hook('StopFailure', { error: 'rate_limit', error_details: 'Too many requests' })).toMatchObject([{ type: 'says', text: 'Too many requests' }, { type: 'turnEnd' }])
+})
+
+test('the last words are kept whole, with their lines, but without passwords', () => {
+  const words = (text: string) => (hook('Stop', { last_assistant_message: text })[0] as { text: string }).text
+  expect(words('\n## Done\r\n\r\n- one\n  - two  \n')).toBe('## Done\n\n- one\n  - two')
+  expect(words('x'.repeat(3000))).toHaveLength(3000)
+  expect(words('x'.repeat(90_000))).toHaveLength(MAX_SAYS)
+  expect(words('Set API_KEY=abc123 first')).toBe('Set API_KEY=••• first')
 })
 
 test('events that are unknown or broken are ignored', () => {

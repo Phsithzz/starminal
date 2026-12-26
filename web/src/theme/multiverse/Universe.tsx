@@ -13,13 +13,12 @@ import { Flare } from './Flare'
 import { GLASS, INSIDE, planet } from './glsl'
 import { Helper } from './Helper'
 import { Label } from './Label'
-import { type Spot, sizeOf } from './layout'
+import { filesAround, type Spot, sizeOf } from './layout'
 import { Sparks } from './Sparks'
 import { GLOW, type Live, useShader, useStage, zoomed } from './stage'
 import { Town } from './Town'
 
 const SPHERE = new IcosahedronGeometry(1, 14)
-const FILES_SHOWN = 5
 
 type Props = {
   session: Session; spot: Spot; layout: LayoutMode; tall: boolean; oneLine: boolean; lang: Lang; dim: boolean
@@ -46,9 +45,7 @@ export function Universe({ session: s, spot, layout, tall, oneLine, lang, dim, v
   const size = useRef({ shown: 0, layout: spot.scale }).current
   useEffect(() => { stage.live.set(s.id, me); return () => void stage.live.delete(s.id) }, [stage, s.id, me])
 
-  // A file keeps its place around the planet, even when newer files push others out.
-  const files = s.files.slice(0, FILES_SHOWN)
-  for (const f of files.toReversed()) if (!me.slots.has(f.path)) me.slots.set(f.path, me.slots.size)
+  const files = filesAround(me.slots, s.files, file)
 
   const paint = () => ({ a: { value: new Color(look.a) }, g: { value: new Color(look.glow) }, sd: { value: look.seed * 0.7 + 2 } })
   const inside = useShader(INSIDE, paint, { side: BackSide })

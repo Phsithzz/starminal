@@ -142,3 +142,70 @@ test('a test result bursts over its universe, also with less motion', async ({ p
     }).toPass({ timeout: 30_000 })
   }
 })
+
+const LONG = `## All done
+
+**Two** files changed, see [the page](https://example.com/x) and [store.ts](web/src/store.ts).
+
+| File | Lines |
+| --- | --- |
+| store.ts | 12 |
+
+\`\`\`ts
+const answer = 42
+\`\`\`
+
+![a picture](https://example.com/a.png) <img src="https://example.com/b.png">
+
+${'One more line to read.\n\n'.repeat(60)}The very end`
+
+test('the last words open over the whole screen, and stay there while the session goes on', async ({ page, live }) => {
+  await live.send('writer', { type: 'prompt', text: 'x' }, { type: 'says', text: LONG }, { type: 'turnEnd' })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await cards(page).getByRole('button').click()
+  await page.getByRole('button', { name: 'Read the message on the whole screen' }).click()
+
+  const big = page.getByRole('dialog', { name: 'Finished' })
+  await expect(big.getByRole('heading', { name: 'All done' })).toBeVisible()
+  await expect(big.getByRole('cell', { name: 'store.ts' })).toBeVisible()
+  await expect(big.locator('pre').getByText('42')).toHaveCSS('color', 'rgb(190, 132, 255)')
+  await expect(big.getByRole('link')).toHaveText(['the page'])
+  await expect(big.getByRole('img')).toHaveCount(0)
+  const [w, h] = await big.evaluate(e => [e.clientWidth / innerWidth, e.clientHeight / innerHeight])
+  expect(Math.min(w!, h!)).toBeGreaterThan(0.85)
+  await big.getByText('The very end').scrollIntoViewIfNeeded()
+  await expect(big.getByText('The very end')).toBeInViewport()
+
+  await live.send('writer', { type: 'prompt', text: 'the next task' })
+  await expect(page.getByText('the next task')).toBeAttached()
+  await expect(big.getByText('The very end')).toBeVisible()
+
+  // Escape closes only this page, also after a click on its text.
+  await big.getByText('The very end').click()
+  await page.keyboard.press('Escape')
+  await expect(big).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')).toHaveText(['Multiverse', 'writer'])
+})
+
+test('code opens over the whole screen with every line, and stays at its file', async ({ page, live }) => {
+  const file = (path: string, count: number) => ({ type: 'file' as const, file: { path, added: count, removed: 0, at: Date.now(), patch: Array.from({ length: count }, (_, i) => ({ sign: '+' as const, text: `const ${path[0]}${i + 1} = ${i}` })) } })
+  await live.send('coder', { type: 'prompt', text: 'x' }, file('a.ts', 3), file('b.ts', 90))
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await cards(page).getByRole('button').click()
+  await expect(page.getByText('const b9 =')).toBeHidden()
+  await page.getByRole('button', { name: 'Read the code on the whole screen' }).click()
+
+  const big = page.getByRole('dialog', { name: 'b.ts' })
+  await big.getByText('const b90 =').scrollIntoViewIfNeeded()
+  await expect(big.getByText('const b90 =')).toBeInViewport()
+  await live.send('coder', file('c.ts', 2))
+  await expect(big.getByText('File 2/3')).toBeVisible()
+  await expect(big.getByText('const b90 =')).toBeVisible()
+
+  await big.getByRole('button', { name: 'Previous' }).click()
+  const first = page.getByRole('dialog', { name: 'a.ts' })
+  await expect(first.getByText('const a3 =')).toBeVisible()
+  await first.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')).toHaveText(['Multiverse', 'coder'])
+})

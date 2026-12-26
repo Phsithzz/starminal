@@ -1,6 +1,6 @@
 import type { Session } from '@starminal/shared'
 import type { CSSProperties } from 'react'
-import { duration, shortTarget } from '../lib/format'
+import { duration, gist, shortTarget } from '../lib/format'
 import { useLang, useText } from '../lib/i18n'
 import { lookOf } from '../lib/look'
 import { nameOf } from '../lib/sessions'
@@ -62,7 +62,7 @@ export function Doing({ session: s }: { session: Session }) {
   if (s.status === 'waiting') return s.ask?.text ? text.asks[s.ask.kind](s.ask.text) : text.asks.other('')
   if (s.seenOnly) return text.seenOnly.body
   if (s.status === 'working') return s.now ? <>{text.verb[s.now.kind]} <code className="font-mono text-[13.5px] font-medium">{shortTarget(s.now.target)}</code></> : text.thinking
-  return s.says ?? (s.title ? text.status[s.status] : text.ready)
+  return s.says ? gist(s.says) : (s.title ? text.status[s.status] : text.ready)
 }
 
 function Details({ session: s }: { session: Session }) {

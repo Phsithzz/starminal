@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { duration, limitView, shortTarget } from '../src/lib/format'
+import { duration, gist, limitView, shortTarget } from '../src/lib/format'
 import { TEXT } from '../src/lib/i18n'
 
 const S = 1000, M = 60 * S, H = 60 * M
@@ -43,4 +43,11 @@ test('both languages have the same texts, and English has no Thai left', () => {
   expect(flat(TEXT.en).map(([k]) => k)).toEqual(flat(TEXT.th).map(([k]) => k))
   expect(flat(TEXT.en).filter(([, v]) => /[\u0E00-\u0E7F]/.test(v))).toEqual([])
   expect(flat(TEXT.th).filter(([, v]) => !v)).toEqual([])
+})
+
+test('the gist of a long answer is one short line without its marks', () => {
+  expect(gist('## Done\n\n**Two** files, see `a.ts`:\n\n- [one](https://x.y/z)\n- two * 3\n\n| a | b |\n| --- | :-: |\n| 1 | 2 |')).toBe('Done Two files, see a.ts: one two * 3 a b 1 2')
+  expect(gist('```ts\nconst snake_case = 1\n```')).toBe('const snake_case = 1')
+  expect(gist('เสร็จแล้ว')).toBe('เสร็จแล้ว')
+  expect(gist('x '.repeat(4000)).length).toBeLessThanOrEqual(400)
 })

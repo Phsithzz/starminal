@@ -133,13 +133,14 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | The red header and the limits | `web/src/ui/Header.tsx`, `LimitMeter.tsx` |
 | The filter above the cards | `web/src/ui/FilterBar.tsx` |
 | The panel that shows an edit | `web/src/ui/FilePanel.tsx` |
+| Reading over the whole screen | `web/src/ui/kit/BigPage.tsx`, and how an answer looks in `web/src/ui/Prose.tsx` |
 | The colors of code | `--color-code-…` in `web/src/index.css`, and which word gets which in `web/src/lib/paint.ts` |
 | The zoom out button, the path and the layout switch | `web/src/ui/StageControls.tsx` |
 | The "needs you" message | `web/src/ui/Toast.tsx` |
 | Bars, switches and the yellow caption box | `web/src/ui/kit/` |
 | How the page is divided | `web/src/app/App.tsx` |
 | The colors and kind of each world | `web/src/lib/look.ts` |
-| Where the bubbles go in Web, Rings and Tower | `web/src/theme/multiverse/layout.ts` |
+| Where the bubbles go in Web, Rings and Tower, and how many files a planet shows | `web/src/theme/multiverse/layout.ts` |
 | A bubble and what is inside it | `web/src/theme/multiverse/Universe.tsx`, then `Town.tsx`, `Helper.tsx`, `Atom.tsx` |
 | How planets, glass and light are painted | `web/src/theme/multiverse/glsl.ts` |
 | The camera, dragging and zooming | `web/src/theme/multiverse/Rig.tsx` |

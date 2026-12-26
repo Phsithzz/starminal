@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { fromClaude, readChange } from '../src/index'
+import { fromClaude, MAX_SAYS, readChange } from '../src/index'
 
 const NOW = 1_000_000_000
 const read = (value: unknown) => readChange(value, NOW)
@@ -48,4 +48,10 @@ describe('changes from another program', () => {
   test.each([[NOW - 61_000, NOW], [NOW + 61_000, NOW], [NOW - 5000, NOW - 5000]])('a time of %d is read as %d', (at, result) => {
     expect(read({ session: 'a', at, type: 'end' })!.at).toBe(result)
   })
+})
+
+test('the last words may be long, a prompt may not', () => {
+  const length = (type: string) => (read({ ...base, type, text: 'x'.repeat(90_000) }) as { text: string }).text.length
+  expect(length('says')).toBe(MAX_SAYS)
+  expect(length('prompt')).toBe(2000)
 })

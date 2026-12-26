@@ -10,6 +10,8 @@ export type Step = { kind: StepKind; target: string }
 export type Line = { sign: '+' | '-' | ' '; text: string }
 /** The text of a line that stands for the lines left out between two parts of a file. */
 export const GAP = '⋯'
+/** The longest answer of a session that is kept. */
+export const MAX_SAYS = 20_000
 
 /** The newest edit of one file. `added` and `removed` count this edit, not the whole session. */
 export type FileChange = {

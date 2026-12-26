@@ -22,3 +22,16 @@ export function limitView(limit: Limit, now: number): { percent: number | null; 
 export const shortTarget = (target: string) => (target.length > 44 && !target.includes(' ') && target.includes('/') ? `…/${baseName(target)}` : target)
 
 export const baseName = (path: string) => path.split('/').at(-1) ?? path
+
+/** The start of a long answer as one line of plain words, for a small place. */
+export function gist(text: string, max = 400): string {
+  const flat = text.slice(0, max * 4)
+    .replace(/^[ \t]*```.*$/gm, '')
+    .replace(/^[ \t:|-]*---[ \t:|-]*$/gm, '')
+    .replace(/^[ \t]*\|.*$/gm, row => row.replaceAll('|', ' '))
+    .replace(/^[ \t]*(#{1,6}|[-*+>])[ \t]+/gm, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|`/g, '')
+    .replace(/\s+/g, ' ').trim()
+  return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
+}

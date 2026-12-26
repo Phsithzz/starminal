@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Session, Status } from '@starminal/shared'
 import { LAYOUTS } from '../src/lib/sessions'
-import { arrange, sizeOf, towerRow, type Item } from '../src/theme/multiverse/layout'
+import { arrange, filesAround, sizeOf, towerRow, type Item } from '../src/theme/multiverse/layout'
 
 const STATUSES: Status[] = ['waiting', 'working', 'done', 'closed']
 const items = (n: number, status?: Status): Item[] =>
@@ -86,4 +86,26 @@ test('web leaves room for the core', () => {
 test('a bubble grows with the lines changed, in steps, up to a limit', () => {
   const of = (added: number) => sizeOf({ added, removed: 0 } as Session)
   expect([0, 20, 21, 1e6].map(of)).toEqual([1.3, 1.5, 1.5, 2.3])
+})
+
+describe('files around a planet', () => {
+  const names = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ path: `${to - i}.ts` }))
+  const show = (places: Map<string, number>, files: { path: string }[], open: string | null = null) =>
+    filesAround(places, files, open).map(f => `${f.path}@${places.get(f.path)}`)
+
+  test('a new file takes the place of the one that it pushes out, the others stay', () => {
+    const places = new Map<string, number>()
+    expect(show(places, names(1, 5))).toEqual(['5.ts@4', '4.ts@3', '3.ts@2', '2.ts@1', '1.ts@0'])
+    expect(show(places, names(1, 6))).toEqual(['6.ts@0', '5.ts@4', '4.ts@3', '3.ts@2', '2.ts@1'])
+    for (let n = 7; n <= 20; n++) show(places, names(1, n))
+    expect([...places.values()].sort()).toEqual([0, 1, 2, 3, 4])
+  })
+
+  test('an older file that is open is there too', () => {
+    const places = new Map<string, number>()
+    show(places, names(1, 5))
+    expect(show(places, names(1, 9), '2.ts')).toContain('2.ts@1')
+    expect(places.size).toBe(6)
+    expect(show(places, names(1, 9))).toHaveLength(5)
+  })
 })

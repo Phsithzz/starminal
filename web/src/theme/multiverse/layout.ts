@@ -114,3 +114,19 @@ function frame(spots: [Item, Spot][], coreAt: Vec, coreScale: number): Arrangeme
     coreAt, coreScale,
   }
 }
+
+const FILES_SHOWN = 5
+
+/** The newest files and the open one. Each keeps its place around the planet, and a new one takes a place that is free. */
+export function filesAround<F extends { path: string }>(places: Map<string, number>, files: F[], open: string | null): F[] {
+  const shown = files.filter((f, i) => i < FILES_SHOWN || f.path === open)
+  for (const path of [...places.keys()]) if (!shown.some(f => f.path === path)) places.delete(path)
+  for (const { path } of shown.toReversed()) {
+    if (places.has(path)) continue
+    const taken = new Set(places.values())
+    let place = 0
+    while (taken.has(place)) place++
+    places.set(path, place)
+  }
+  return shown
+}
