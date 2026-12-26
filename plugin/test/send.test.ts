@@ -19,6 +19,14 @@ describe('what is sent', () => {
     expect(bodies.join()).not.toMatch(/abc123|whole old file|read content/)
   })
 
+  test('one name for a file, wherever Claude moves', async () => {
+    const { changes } = await listen()
+    const edit = (cwd: string) => send({ cwd, hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: join(root, 'shop', 'web', 'a.ts') }, tool_response: { structuredPatch: [{ lines: ['+new'] }] } }, { CLAUDE_PROJECT_DIR: join(root, 'shop') })
+    await edit(join(root, 'shop'))
+    await edit(join(root, 'shop', 'web'))
+    expect(changes()).toMatchObject([{ name: 'shop', file: { path: 'web/a.ts' } }, { name: 'shop', file: { path: 'web/a.ts' } }])
+  })
+
   test('the time when it happened, not when it arrived', async () => {
     const { changes } = await listen()
     const before = Date.now()

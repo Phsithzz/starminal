@@ -24,9 +24,9 @@ beforeEach(() => {
 afterEach(async () => { for (const f of after.splice(0).reverse()) await f() })
 
 /** Runs the hook the way Claude Code does. The PATH has no `claude`, so the real sessions of this computer stay out. */
-export function send(input: object | string) {
+export function send(input: object | string, env: NodeJS.ProcessEnv = {}) {
   const child = spawn(process.execPath, [SEND], {
-    env: { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, TEMP: process.env.TEMP, PATH: dirname(process.execPath), STARMINAL_HOME: home.dir, STARMINAL_PORT: String(port), CLAUDE_CODE_ENTRYPOINT: 'cli' },
+    env: { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, TEMP: process.env.TEMP, PATH: dirname(process.execPath), STARMINAL_HOME: home.dir, STARMINAL_PORT: String(port), CLAUDE_CODE_ENTRYPOINT: 'cli', ...env },
   })
   let output = ''
   child.stdout.on('data', d => { output += d })

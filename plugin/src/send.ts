@@ -19,7 +19,7 @@ async function run() {
   const raw = JSON.parse(await readInput()) as Raw
   const event = raw?.hook_event_name
   if (event === 'SessionStart' || event === 'UserPromptSubmit') raw._parent = parentOf(headOf(String(raw.transcript_path ?? '')))
-  raw._client = { entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT }
+  raw._client = { entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT, root: process.env.CLAUDE_PROJECT_DIR }
 
   // Programs that start at the same time do not finish in order, so the start counts as the time of the event.
   const changes = fromClaude(raw, Math.round(performance.timeOrigin))

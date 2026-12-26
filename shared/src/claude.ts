@@ -14,18 +14,19 @@ const APPS: Record<string, App> = {
 /** Turns one Claude Code event into changes. Unknown or broken events give none. */
 export function fromClaude(raw: Raw, at: number): Change[] {
   if (typeof raw?.session_id !== 'string') return []
-  const cwd = typeof raw.cwd === 'string' ? raw.cwd : ''
+  // Claude moves between folders. The one where the session began gives a file the same name every time.
+  const root = [raw._client?.root, raw.cwd].find(folder => folder && typeof folder === 'string') ?? ''
   const about = {
     session: raw.session_id,
     at,
-    ...(cwd && { name: slashes(cwd).split('/').filter(Boolean).at(-1) ?? '' }),
+    ...(root && { name: slashes(root).split('/').filter(Boolean).at(-1) ?? '' }),
     ...(raw._client && { app: APPS[raw._client.entrypoint] ?? 'unknown' }),
     ...(typeof raw.model === 'string' && { model: raw.model }),
   }
-  return bodies(raw, cwd, at).map(body => ({ ...about, ...body }))
+  return bodies(raw, root, at).map(body => ({ ...about, ...body }))
 }
 
-function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
+function bodies(raw: Raw, root: string, at: number): ChangeBody[] {
   const input: Raw = raw.tool_input ?? {}
   const tool: string = raw.tool_name ?? ''
   const agent = raw.agent_id ? { agent: raw.agent_id as string } : {}
@@ -37,16 +38,16 @@ function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
       return [...(raw._parent ? [{ type: 'start', parentId: String(raw._parent) } as const] : []), { type: 'prompt', text: userWords(String(raw.prompt ?? '')) }]
     case 'PreToolUse':
       if (tool === 'AskUserQuestion') return []
-      return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, cwd), ...agent }]
+      return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, root), ...agent }]
     case 'PostToolUse':
       if (planOf(tool, input)) return []
-      return [{ type: 'stepEnd', tool, ...agent, ...result(tool, input, raw.tool_response ?? {}, cwd, at) }, ...shellEdits(raw.tool_response?.bashEditDiff, cwd, at)]
+      return [{ type: 'stepEnd', tool, ...agent, ...result(tool, input, raw.tool_response ?? {}, root, at) }, ...shellEdits(raw.tool_response?.bashEditDiff, root, at)]
     case 'PostToolUseFailure': {
-      const step = stepOf(tool, input, cwd)
+      const step = stepOf(tool, input, root)
       return [{ type: 'stepEnd', tool, ok: false, ...agent, step: raw.is_interrupt && step.kind === 'test' ? { ...step, kind: 'run' } : step }]
     }
     case 'PermissionRequest':
-      return [{ type: 'ask', ask: askOf(tool, input, cwd) }, ...(FOR_USER.has(tool) ? [{ type: 'waiting' } as const] : [])]
+      return [{ type: 'ask', ask: askOf(tool, input, root) }, ...(FOR_USER.has(tool) ? [{ type: 'waiting' } as const] : [])]
     case 'Notification':
       return raw.notification_type === 'permission_prompt' ? [{ type: 'waiting' }] : []
     case 'SubagentStart':
@@ -104,10 +105,10 @@ const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const SHELLS = new Set(['Bash', 'PowerShell'])
 const AGENTS = new Set(['Agent', 'Task'])
 
-function stepOf(tool: string, input: Raw, cwd: string): Step {
+function stepOf(tool: string, input: Raw, root: string): Step {
   const path = input.file_path ?? input.notebook_path
-  if (EDITS.has(tool)) return { kind: 'edit', target: shortPath(String(path ?? ''), cwd) }
-  if (READS.has(tool)) return { kind: 'read', target: path ? shortPath(String(path), cwd) : clip(String(input.pattern ?? input.url ?? input.query ?? ''), 120) }
+  if (EDITS.has(tool)) return { kind: 'edit', target: shortPath(String(path ?? ''), root) }
+  if (READS.has(tool)) return { kind: 'read', target: path ? shortPath(String(path), root) : clip(String(input.pattern ?? input.url ?? input.query ?? ''), 120) }
   if (SHELLS.has(tool)) return { kind: isTest(String(input.command ?? '')) ? 'test' : 'run', target: commandLine(input.command) }
   if (AGENTS.has(tool)) return { kind: 'agent', target: clip(String(input.description ?? input.subagent_type ?? ''), 120) }
   return { kind: 'other', target: tool.replace(/^mcp__(.+?)__/, '$1: ') }
@@ -134,13 +135,13 @@ function isTest(command: string): boolean {
 /** A pipe hides the exit code of the tests, so their own summary decides. */
 const testsFailed = (output: unknown) => /\b[1-9]\d*\s+(failed|failing|failures?)\b|^\s*FAIL(ED)?\b/m.test(String(output ?? ''))
 
-function result(tool: string, input: Raw, response: Raw, cwd: string, at: number): { step: Step; ok: boolean; file?: FileChange } {
-  const step = stepOf(tool, input, cwd)
+function result(tool: string, input: Raw, response: Raw, root: string, at: number): { step: Step; ok: boolean; file?: FileChange } {
+  const step = stepOf(tool, input, root)
   if (step.kind === 'test') {
     if (input.run_in_background || response.backgroundTaskId) return { step: { ...step, kind: 'run' }, ok: true }
     return { step, ok: !testsFailed(response.stdout) }
   }
-  return step.kind === 'edit' ? { step, ok: true, file: fileOf(input, response, cwd, at) } : { step, ok: true }
+  return step.kind === 'edit' ? { step, ok: true, file: fileOf(input, response, root, at) } : { step, ok: true }
 }
 
 /* ---------- files ---------- */
@@ -148,28 +149,28 @@ function result(tool: string, input: Raw, response: Raw, cwd: string, at: number
 const slashes = (path: string) => path.replace(/\\/g, '/')
 
 /** The path inside the project folder, or the whole path when the file is somewhere else. */
-function shortPath(path: string, cwd: string): string {
-  const full = slashes(path), root = slashes(cwd).replace(/\/$/, '') + '/'
-  return full.toLowerCase().startsWith(root.toLowerCase()) ? full.slice(root.length) : full
+function shortPath(path: string, root: string): string {
+  const full = slashes(path), start = slashes(root).replace(/\/$/, '') + '/'
+  return full.toLowerCase().startsWith(start.toLowerCase()) ? full.slice(start.length) : full
 }
 
-function fileOf(input: Raw, response: Raw, cwd: string, at: number): FileChange {
-  return changeOf(String(input.file_path ?? input.notebook_path ?? response.filePath ?? ''), linesOf(input, response), cwd, at)
+function fileOf(input: Raw, response: Raw, root: string, at: number): FileChange {
+  return changeOf(String(input.file_path ?? input.notebook_path ?? response.filePath ?? ''), linesOf(input, response), root, at)
 }
 
 /** Claude often edits with a script. Claude Code then tells which files the command changed, in auto mode at least. */
-function shellEdits(diff: Raw | undefined, cwd: string, at: number): ChangeBody[] {
+function shellEdits(diff: Raw | undefined, root: string, at: number): ChangeBody[] {
   const files: Raw[] = Array.isArray(diff?.files) ? diff.files : []
   return files.filter(f => typeof f?.filePath === 'string' && Array.isArray(f.hunks))
     .map(f => ({ lines: linesOfHunks(f.hunks), path: f.filePath as string })).filter(f => f.lines.length)
-    .map(f => ({ type: 'file', file: changeOf(f.path, f.lines, cwd, at) }))
+    .map(f => ({ type: 'file', file: changeOf(f.path, f.lines, root, at) }))
 }
 
-function changeOf(full: string, lines: Line[], cwd: string, at: number): FileChange {
+function changeOf(full: string, lines: Line[], root: string, at: number): FileChange {
   const count = (sign: Line['sign']) => lines.filter(l => l.sign === sign).length
   const hidden = isSecretPath(full)
   return {
-    path: shortPath(full, cwd), at, added: count('+'), removed: count('-'),
+    path: shortPath(full, root), at, added: count('+'), removed: count('-'),
     patch: hidden ? [] : lines.slice(0, MAX_LINES),
     ...(hidden && { hidden }),
     ...(!hidden && lines.length > MAX_LINES && { cut: true }),
@@ -194,10 +195,10 @@ function linesOfHunks(hunks: Raw[]): Line[] {
 
 /* ---------- questions, plans, usage ---------- */
 
-function askOf(tool: string, input: Raw, cwd: string): Ask {
+function askOf(tool: string, input: Raw, root: string): Ask {
   if (tool === 'AskUserQuestion') return { kind: 'question', text: clip(String(input.questions?.[0]?.question ?? '')), tool }
   if (tool === 'ExitPlanMode') return { kind: 'other', text: '', tool }
-  return { kind: 'permission', text: stepOf(tool, input, cwd).target, tool }
+  return { kind: 'permission', text: stepOf(tool, input, root).target, tool }
 }
 
 /** Only the user can answer these. Any other request may be settled by a rule or by auto mode. */
