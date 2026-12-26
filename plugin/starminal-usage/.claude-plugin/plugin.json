@@ -1,0 +1,10 @@
+{
+  "name": "starminal-usage",
+  "version": "0.1.0",
+  "description": "Shows your plan limits, context and cost on the Starminal page. Needs the starminal plugin.",
+  "author": { "name": "Phsithzz" },
+  "homepage": "https://github.com/Phsithzz/starminal",
+  "repository": "https://github.com/Phsithzz/starminal",
+  "license": "MIT",
+  "keywords": ["dashboard", "usage", "limits"]
+}

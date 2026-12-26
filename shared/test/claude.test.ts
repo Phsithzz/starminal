@@ -65,6 +65,8 @@ describe('the words of the user', () => {
     ['[SYSTEM NOTIFICATION - NOT USER INPUT]\nA task ended', ''],
     ['Why does <div>hello</div> not center?', 'Why does <div>hello</div> not center?'],
     ['  two\n\n  lines ', 'two lines'],
+    ['/starminal:open', ''],
+    ['/review the map', '/review the map'],
   ])('%j', (prompt, words) => expect(userWords(prompt)).toBe(words))
 })
 

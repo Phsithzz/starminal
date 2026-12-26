@@ -82,7 +82,8 @@ const SYSTEM_BLOCK = /<(browser_instruction|system-reminder|task-notification|id
 
 /** The prompt without the text that apps add around it. Empty when the user typed nothing. */
 export function userWords(prompt: string): string {
-  if (prompt.startsWith('[SYSTEM NOTIFICATION')) return ''
+  // Opening the page is not a task, so the card keeps the title it had.
+  if (/^(\[SYSTEM NOTIFICATION|\/starminal:)/.test(prompt)) return ''
   return clip(prompt.replace(SYSTEM_BLOCK, ' ').replace(/<\/?pasted_content\b[^>]*>/g, ' '))
 }
 
