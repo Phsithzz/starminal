@@ -109,6 +109,10 @@ npm run texts:push   # what changed in the files goes to Tolgee
 npm test             # both languages complete, and nothing misspelled between { and }
 ```
 
+### Put the demo online
+
+The demo is the same page with the sample sessions, as plain files on Vercel. `vercel.json` says how to build it and lets it load as little as the page on your computer. A push puts nothing online by itself.
+
 ### Release it
 
 Raise `version` in the `plugin.json` of both plugins, and push a tag with the same number:

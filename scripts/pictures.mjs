@@ -12,17 +12,6 @@ const { chromium } = createRequire(join(WEB, 'package.json'))('@playwright/test'
 const { GIFEncoder, applyPalette, quantize } = gifenc
 
 const FRAME = 100
-/** The README is in English, and some of the sample prompts are Thai. */
-const ENGLISH = {
-  'เอาแผนที่หอพักขึ้นหน้าแรก พร้อมกรองตามราคา': 'Put the dorm map on the home page, with a price filter',
-  'ทำหน้าค้นหาร้านตามงบและระยะทาง พร้อมเขียนเทส': 'Build a search by budget and distance, with tests',
-  'ลองอีกแบบ ให้ค้นหาจากแผนที่แทนรายการ': 'Try it another way: search on a map, not in a list',
-  'ทำระบบเก็บหลักฐานและหน้าสมุดบันทึก': 'Let the player collect clues in a notebook',
-  'เพิ่มหน้าโปรเจกต์ใหม่ 3 ชิ้น': 'Add pages for 3 new projects',
-  'เพิ่ม 3 หน้า แก้เมนู เทสผ่าน 14 ข้อ': 'Added 3 pages and fixed the menu. All 14 tests pass.',
-  'เริ่มเกมใหม่แล้วให้ล้างหลักฐานไหม': 'Should a new game clear the clues?',
-  'ออกแบบข้อมูลหลักฐาน': 'Shape the clue data', 'ทำปุ่มเก็บหลักฐาน': 'Add the collect button', 'ทำหน้าสมุดบันทึก': 'Build the notebook page', 'บันทึกลงเครื่อง': 'Save on the device',
-}
 
 const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { cwd: WEB })
 await new Promise((done, fail) => {
@@ -46,19 +35,11 @@ for (const f of ['starminal.jpg', 'starminal.gif']) console.log(f, `${(statSync(
 async function open(viewport, deviceScaleFactor) {
   const context = await browser.newContext({ viewport, deviceScaleFactor }), page = await context.newPage()
   await page.clock.install()
-  const left = new Set(Object.keys(ENGLISH))
-  await page.route('**/assets/*.js', async route => {
-    const response = await route.fetch()
-    let body = await response.text()
-    for (const [thai, english] of Object.entries(ENGLISH)) if (body.includes(thai)) { body = body.replaceAll(thai, english); left.delete(thai) }
-    await route.fulfill({ response, body })
-  })
   await page.goto(`http://127.0.0.1:${PORT}/`)
   // The 3D scene comes later than the page, and time stands still until then.
   await page.waitForFunction(() => document.querySelector('canvas'))
   await page.clock.runFor(500)
   await page.waitForTimeout(1500)
-  if (left.size) throw new Error(`The sample sessions no longer have: ${[...left].join(', ')}`)
   return page
 }
 

@@ -18,6 +18,17 @@ test('the sample data covers every state a card can be in', () => {
   expect(sessions.every(s => s.startedAt <= s.lastEventAt && s.lastEventAt <= NOW)).toBe(true)
 })
 
+test('the sample speaks English, the language a visitor of the demo sees first', () => {
+  vi.useFakeTimers({ now: NOW })
+  const seen: Change[] = []
+  const stop = playFake(c => seen.push(c))
+  vi.advanceTimersByTime(60_000)
+  stop()
+  vi.useRealTimers()
+  // The sign of the baht, a price, is no word.
+  expect(JSON.stringify([fakeState(NOW), seen]).replaceAll('฿', '').match(/[\u0e00-\u0e7f]+/g)).toBeNull()
+})
+
 test('the sample keeps moving, makes one session ask, and stops when told to', () => {
   vi.useFakeTimers({ now: NOW })
   const seen: Change[] = []

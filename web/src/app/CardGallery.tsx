@@ -43,7 +43,7 @@ function cardCases(now: number): [string, Session, boolean][] {
   const fresh: Session = { id: 'fresh', tool: 'claude-code', app: 'terminal', name: 'new-idea', title: '', status: 'done', statusAt: now - 9000, startedAt: now - 9000, lastEventAt: now - 9000, files: [], touched: [], added: 0, removed: 0, agents: [] }
   return [
     ['waiting for permission', get('dorm'), false],
-    ['waiting for an answer', { ...get('game'), status: 'waiting', statusAt: now - 30_000, ask: { kind: 'question', text: 'เริ่มเกมใหม่แล้วให้ล้างหลักฐานไหม' } }, false],
+    ['waiting for an answer', { ...get('game'), status: 'waiting', statusAt: now - 30_000, ask: { kind: 'question', text: 'Should a new game clear the clues?' } }, false],
     ['waiting, reason unknown', { ...get('food-map'), status: 'waiting', statusAt: now - 5 * 3_600_000, ask: undefined }, false],
     ['working, with steps', { ...get('food'), now: { kind: 'edit', target: 'src/SearchPage.tsx' } }, false],
     ['working, open', { ...get('food'), id: 'food-open', now: { kind: 'test', target: 'npm test distance' } }, true],

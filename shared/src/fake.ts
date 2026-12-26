@@ -19,8 +19,8 @@ type Sample = {
 
 const SAMPLES: Sample[] = [
   {
-    id: 'dorm', name: 'dorm-finder', app: 'terminal', title: 'เอาแผนที่หอพักขึ้นหน้าแรก พร้อมกรองตามราคา', startedAgo: 26, context: 22, cost: 0.61,
-    plan: ['อ่านโครงหน้าแรก', 'ติดตั้งตัวแผนที่', 'ปักหมุดหอพัก', 'ทำตัวกรองราคา'], planDone: 1,
+    id: 'dorm', name: 'dorm-finder', app: 'terminal', title: 'Put the dorm map on the home page, with a price filter', startedAgo: 26, context: 22, cost: 0.61,
+    plan: ['Read the home page', 'Install the map', 'Pin the dorms', 'Add the price filter'], planDone: 1,
     old: [
       { path: 'lib/dorms.ts', added: 1, removed: 0, code: ['+ export const withPin = (d: Dorm) => ({ ...d, lat: d.geo[0], lng: d.geo[1] })'] },
       { path: 'src/Home.tsx', added: 2, removed: 1, code: ['- <Hero title={t.home} />', '+ <Hero title={t.home} compact />', '+ <DormMap dorms={dorms} />'] },
@@ -28,8 +28,8 @@ const SAMPLES: Sample[] = [
     waiting: { kind: 'permission', text: 'npm install leaflet', tool: 'Bash', ago: 4.2 },
   },
   {
-    id: 'food', name: 'food-finder', app: 'terminal', title: 'ทำหน้าค้นหาร้านตามงบและระยะทาง พร้อมเขียนเทส', startedAgo: 72, context: 48, cost: 1.92,
-    plan: ['วางโครงหน้าค้นหา', 'ทำตัวกรองงบ', 'คำนวณระยะทางจากผู้ใช้', 'เขียนเทส', 'เก็บงานหน้ามือถือ'], planDone: 2,
+    id: 'food', name: 'food-finder', app: 'terminal', title: 'Build a search by budget and distance, with tests', startedAgo: 72, context: 48, cost: 1.92,
+    plan: ['Lay out the search page', 'Add the budget filter', 'Work out the distance from the user', 'Write the tests', 'Polish it on phones'], planDone: 2,
     old: [
       { path: 'src/pages/Results.tsx', added: 640, removed: 118, code: ['+ export function Results({ shops }: { shops: Shop[] }) {', '+   return ('] },
       { path: 'src/BudgetFilter.tsx', added: 2, removed: 0, code: ['+ <Slider min={50} max={800} step={10}', '+   value={budget} onChange={setBudget} />'] },
@@ -44,7 +44,7 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    id: 'food-map', name: 'food-finder', app: 'terminal', parentId: 'food', title: 'ลองอีกแบบ ให้ค้นหาจากแผนที่แทนรายการ', startedAgo: 16, context: 51, cost: 0.5,
+    id: 'food-map', name: 'food-finder', app: 'terminal', parentId: 'food', title: 'Try it another way: search on a map, not in a list', startedAgo: 16, context: 51, cost: 0.5,
     old: [{ path: 'src/map/index.ts', added: 61, removed: 4, code: ["+ export { MapView } from './MapView'", "+ export { Pin } from './Pin'"] }],
     script: [
       {
@@ -74,8 +74,8 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    id: 'game', name: 'detective-game', app: 'terminal', title: 'ทำระบบเก็บหลักฐานและหน้าสมุดบันทึก', startedAgo: 55, context: 61, cost: 1.4, agents: ['Explore'],
-    plan: ['ออกแบบข้อมูลหลักฐาน', 'ทำปุ่มเก็บหลักฐาน', 'ทำหน้าสมุดบันทึก', 'บันทึกลงเครื่อง'], planDone: 2,
+    id: 'game', name: 'detective-game', app: 'terminal', title: 'Let the player collect clues in a notebook', startedAgo: 55, context: 61, cost: 1.4, agents: ['Explore'],
+    plan: ['Shape the clue data', 'Add the collect button', 'Build the notebook page', 'Save on the device'], planDone: 2,
     old: [{ path: 'src/store/evidence.ts', added: 512, removed: 64, code: ['+ export type Clue = { id: string; found: number; note: string }'] }],
     script: [
       { kind: 'edit', target: 'src/Notebook.tsx', code: ['+ <ul>', '+   {clues.map(c => <Clue key={c.id} {...c} />)}', '+ </ul>'] },
@@ -97,13 +97,13 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    id: 'portfolio', name: 'portfolio', app: 'desktop', title: 'เพิ่มหน้าโปรเจกต์ใหม่ 3 ชิ้น', startedAgo: 58, context: 35, cost: 0.8,
-    plan: ['ทำหน้าโปรเจกต์', 'แก้เมนู', 'เช็กบนมือถือ'], planDone: 3,
+    id: 'portfolio', name: 'portfolio', app: 'desktop', title: 'Add pages for 3 new projects', startedAgo: 58, context: 35, cost: 0.8,
+    plan: ['Build the project pages', 'Fix the menu', 'Check it on a phone'], planDone: 3,
     old: [
-      { path: 'projects/data.ts', added: 3, removed: 0, code: ["+ { slug: 'dorm', title: 'หอพัก', year: 2026 },", "+ { slug: 'food', title: 'ร้านอาหาร', year: 2026 },", "+ { slug: 'game', title: 'เกมสืบสวน', year: 2026 },"] },
-      { path: 'src/Nav.tsx', added: 1, removed: 1, code: ['- <a href="/work">งาน</a>', '+ <a href="/projects">โปรเจกต์</a>'] },
+      { path: 'projects/data.ts', added: 3, removed: 0, code: ["+ { slug: 'dorm', title: 'Dorms', year: 2026 },", "+ { slug: 'food', title: 'Food', year: 2026 },", "+ { slug: 'game', title: 'Detective game', year: 2026 },"] },
+      { path: 'src/Nav.tsx', added: 1, removed: 1, code: ['- <a href="/work">Work</a>', '+ <a href="/projects">Projects</a>'] },
     ],
-    done: { ago: 20, says: 'เพิ่ม 3 หน้า แก้เมนู เทสผ่าน 14 ข้อ' },
+    done: { ago: 20, says: 'Added 3 pages and fixed the menu. All 14 tests pass.' },
   },
   {
     id: 'nightly', name: 'docs-site', app: 'headless', title: 'Fix broken links in the docs', startedAgo: 6, cost: 0.04,
@@ -181,7 +181,7 @@ export function playFake(send: (change: Change) => void, clock: () => number = D
 
   const ask = () => {
     asking = true
-    emit('game', { type: 'ask', ask: { kind: 'question', text: 'เริ่มเกมใหม่แล้วให้ล้างหลักฐานไหม', tool: 'AskUserQuestion' } }, { type: 'waiting' })
+    emit('game', { type: 'ask', ask: { kind: 'question', text: 'Should a new game clear the clues?', tool: 'AskUserQuestion' } }, { type: 'waiting' })
     later(60_000, () => { asking = false; emit('game', { type: 'working' }) })
   }
   later(20_000, ask)
