@@ -9,13 +9,14 @@ type Pow = { key: number; at: [number, number, number]; ok: boolean }
 
 /** A comic burst over a universe when its tests pass or fail. */
 export function Pows({ selected, file, lang }: { selected: string | null; file: string | null; lang: Lang }) {
-  const { live, labels, clock } = useStage()
+  const { live, labels } = useStage()
   const [pows, setPows] = useState<Pow[]>([])
   const count = useRef(0)
+  const [opened] = useState(() => performance.now())
 
   useEffect(() => onBeat(beat => {
     const u = live.get(beat.session)
-    if (beat.kind !== 'test' || !u || (selected && selected !== beat.session) || clock.time.value < 1) return
+    if (beat.kind !== 'test' || !u || (selected && selected !== beat.session) || performance.now() - opened < 1000) return
     const key = ++count.current, above = u.zoom > 0.5 ? u.planet * 0.85 : u.bubble * u.scale * 0.85
     // Next to an open file the planet is mostly out of view, so the burst goes above the file.
     const slot = file ? u.slots.get(file) : undefined
@@ -23,7 +24,7 @@ export function Pows({ selected, file, lang }: { selected: string | null; file: 
     at.add(u.home)
     setPows(p => [...p, { key, at: at.toArray(), ok: beat.ok ?? true }])
     setTimeout(() => setPows(p => p.filter(x => x.key !== key)), 1700)
-  }), [live, selected, file, clock])
+  }), [live, selected, file, opened])
 
   return pows.map(p => (
     <Html key={p.key} position={p.at} center portal={labels} zIndexRange={[9, 6]} style={{ pointerEvents: 'none' }}>

@@ -58,6 +58,30 @@ test('one zoom gesture changes one level', async ({ page }) => {
   await expect(path).toHaveCount(2)
 })
 
+test('zooming in enters the bubble under the pointer, and does nothing over empty space', async ({ page }) => {
+  await open(page)
+  const path = page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')
+  const name = (await bubble(page, 'product-api').boundingBox())!
+  // The bubble is right above its name.
+  await page.mouse.move(name.x + name.width / 2, name.y - 30)
+  await page.waitForTimeout(300)
+  await page.mouse.move(name.x + name.width / 2, name.y - 34)
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120)
+  await expect(path).toHaveText(['Multiverse', 'product-api'])
+  await page.waitForTimeout(600)
+  const box = (await scene(page).boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.93)
+  // Looks after every step, because the next news from a session would tidy up a wrong level.
+  const levels = new Set<number>()
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, -120); levels.add(await path.count()) }
+  expect([...levels]).toEqual([2])
+})
+
+test('a test result bursts over its universe, also with less motion', async ({ page }) => {
+  await open(page)
+  await expect(scene(page).getByText(/^(PASS|TEST FAILED)!$/).first()).toBeVisible({ timeout: 25_000 })
+})
+
 test('English has no Thai left, except what the user wrote', async ({ page }) => {
   await open(page, 'th')
   await expect(page.locator('html')).toHaveAttribute('lang', 'th')
