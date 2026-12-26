@@ -35,9 +35,12 @@ async function runningPort(home: Home): Promise<number | null> {
 /** The server decides itself whether it is needed, so it does no harm when several hooks do this at once. */
 export async function startServer(home: Home): Promise<number | null> {
   if (Date.now() - failedAt(home) < REST) return null
-  spawn(process.execPath, [join(import.meta.dirname, 'server.mjs')], { cwd: home.dir, detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref()
+  let crashed = false
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'server.mjs')], { cwd: home.dir, detached: true, stdio: 'ignore', windowsHide: true })
+  // It ends with 0 when another server already does the work, and that one may still be starting.
+  child.on('error', () => { crashed = true }).on('exit', code => { crashed = code !== 0 }).unref()
   const end = Date.now() + START_WITHIN
-  while (Date.now() < end) {
+  while (Date.now() < end && !crashed) {
     await new Promise(done => setTimeout(done, 100))
     const port = await runningPort(home)
     if (port !== null) {

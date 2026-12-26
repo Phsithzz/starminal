@@ -14,7 +14,7 @@
   },
   "scripts": {
     "dev": "npm run dev -w web",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w web && npm run build -w plugin",
     "test": "npm test --workspaces --if-present",
     "e2e": "npm run e2e -w web",
     "typecheck": "npm run typecheck --workspaces --if-present"

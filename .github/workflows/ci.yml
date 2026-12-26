@@ -24,6 +24,18 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Starting programs and keeping files private differ most on Windows.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test -w server
+      - run: npm test -w plugin
+
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

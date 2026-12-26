@@ -2,29 +2,64 @@
 
 See every AI coding session you have running, live, on one local page: what each one is doing, which one needs you, and how much of your plan is left.
 
-> Early work in progress. The page and the local server work. The Claude Code plugin that feeds them is next, so there is nothing to install yet.
+> Early work in progress. It works with Claude Code, and for now you install it from a copy of this repository.
 
 Every session is a universe in a glass bubble. Go in to see its planet, its helpers and the files it changed, then go closer to read an edit. The page is in English, and one click turns it into Thai.
 
 Everything stays on your computer. Starminal sends no prompts, code or usage data anywhere.
 
-## Run it
+## Install it
 
-You need Node 20.19 or newer.
+You need Claude Code and Node 20.19 or newer.
+
+```sh
+npm install
+npm run build
+claude plugin marketplace add .
+claude plugin install starminal@starminal
+```
+
+Start a new Claude Code session and type `/starminal:open`. It follows every session you start from then on, in the terminal, in VS Code and in the desktop app. One that was open before shows only its name and status until you restart it.
+
+There are two plugins, so you choose how much to allow:
+
+| Plugin | What it adds | What Claude Code says when you install it |
+| --- | --- | --- |
+| `starminal` | The page, the sessions, their steps and files | It reads every prompt you send |
+| `starminal-usage` | Plan limits, context, cost, and the exact moment a session waits for you | A stronger warning, that it may approve or rewrite tool calls. It does not, and [its README](plugin/starminal-usage/README.md) says why the warning is there |
+
+For the second one, run `claude plugin install starminal-usage@starminal`.
+
+### What it keeps
+
+The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, for at most 7 days. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
+
+### Remove it
+
+```sh
+claude plugin uninstall starminal-usage@starminal
+claude plugin uninstall starminal@starminal
+claude plugin marketplace remove starminal
+```
+
+Then delete the folder `.starminal` in your home folder.
+
+## Work on it
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open the address it prints. Add `/#cards` to see the session card in every state.
+This opens the page with made-up sessions. Add `/#cards` to the address to see the session card in every state.
 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Tests for the logic |
 | `npm run e2e` | Tests the built page in your installed Chrome |
 | `npm run typecheck` | Checks the types |
-| `npm run build` | Builds the page into `web/dist` |
+| `npm run build` | Builds the page into `web/dist`, then both plugins into their `dist` folders |
+| `claude --plugin-dir plugin/starminal` | Starts one session with the plugin from this folder, without an install |
 
 ## Project structure
 
@@ -51,6 +86,17 @@ server/              The small program on your computer between Claude Code and 
     home.ts          The private folder and its key, in ~/.starminal
   test/
 
+plugin/              What people install
+  src/
+    send.ts          Runs for every event of a session and passes it to the server
+    launch.ts        Starts the server when none runs
+    open.ts          Opens the page in the browser, for /starminal:open
+    openMain.ts      Where /starminal:open starts
+    usage.ts         The add-on that reads limits, context and cost
+  starminal/         The plugin: its settings, hooks and command. The build adds dist/
+  starminal-usage/   The add-on
+  test/              Runs the built files the way Claude Code does
+
 web/                 The page
   public/            The tab icon
   src/
@@ -66,7 +112,8 @@ web/                 The page
   test/              Tests for the logic
   e2e/               Tests that click through the page in Chrome
 
-scripts/             Small tools for development
+scripts/             Small tools for development, and the build of the plugins
+.claude-plugin/      The list of plugins that Claude Code reads from this repository
 .github/workflows/   The checks GitHub runs on every push
 ```
 
@@ -97,10 +144,12 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | How the page connects again after a break | `web/src/source/live.ts` |
 | Who may read the sessions | `server/src/http.ts` |
 | When the server stops by itself | `server/src/serve.ts` |
+| Which events of Claude Code are used | `plugin/starminal/hooks/hooks.json`, and what they mean in `shared/src/claude.ts` |
+| What `/starminal:open` says | `plugin/starminal/commands/open.md`, `plugin/src/open.ts` |
 
 ### Which folder may use which
 
-`shared` knows nothing about the page or the server. `server` uses only `shared` and what comes with Node. `lib` may use `shared`. `ui` and `theme` may use `lib` and `shared`, but not each other, so a new theme never touches the cards. `app` may use all of them. `web/test/architecture.test.ts` checks this.
+`shared` knows nothing about the page or the server. `server` uses only `shared` and what comes with Node. `plugin` is the same, and may also use the two files of `server` that find it. `lib` may use `shared`. `ui` and `theme` may use `lib` and `shared`, but not each other, so a new theme never touches the cards. `app` may use all of them. `web/test/architecture.test.ts` checks this.
 
 ## License
 
