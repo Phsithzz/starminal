@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "types": ["vite/client", "node"] },
-  "include": ["src", "test", "e2e", "*.config.ts"]
+  "include": ["src", "licenses", "test", "e2e", "*.config.ts"]
 }

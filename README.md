@@ -2,7 +2,7 @@
 
 See every AI coding session you have running, live, on one local page: what each one is doing, which one needs you, and how much of your plan is left.
 
-> Early work in progress. It works with Claude Code, and for now you install it from a copy of this repository.
+> Early work in progress. It works with Claude Code. It is used on Windows and tested on Linux, but nobody has tried it on a Mac yet.
 
 Every session is a universe in a glass bubble. Go in to see its planet, its helpers and the files it changed, then go closer to read an edit. The page is in English, and one click turns it into Thai.
 
@@ -13,9 +13,7 @@ Everything stays on your computer. Starminal sends no prompts, code or usage dat
 You need Claude Code and Node 20.19 or newer.
 
 ```sh
-npm install
-npm run build
-claude plugin marketplace add .
+claude plugin marketplace add Phsithzz/starminal
 claude plugin install starminal@starminal
 ```
 
@@ -31,6 +29,13 @@ There are two plugins, so you choose how much to allow:
 | `starminal-usage` | Plan limits, context, cost, and the exact moment a session waits for you | A stronger warning, that it may approve or rewrite tool calls. It does not, and [its README](plugin/starminal-usage/README.md) says why the warning is there |
 
 For the second one, run `claude plugin install starminal-usage@starminal`.
+
+### Update it
+
+```sh
+claude plugin marketplace update starminal
+claude plugin update starminal@starminal
+```
 
 ### What it keeps
 
@@ -61,7 +66,19 @@ This opens the page with made-up sessions. Add `/#cards` to the address to see t
 | `npm run e2e` | Tests the built page in your installed Chrome |
 | `npm run typecheck` | Checks the types |
 | `npm run build` | Builds the page into `web/dist`, then both plugins into their `dist` folders |
+| `claude plugin marketplace add ./plugin` | Installs from this folder instead of GitHub, so every session uses what you built last |
 | `claude --plugin-dir plugin/starminal` | Starts one session with the plugin from this folder, without an install |
+
+### Release it
+
+Raise `version` in the `plugin.json` of both plugins, and push a tag with the same number:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+GitHub then builds both plugins and puts them on the branch `release`, which is where Claude Code installs them from. That keeps built files out of `main`.
 
 ## Project structure
 
@@ -97,10 +114,12 @@ plugin/              What people install
     usage.ts         The add-on that reads limits, context and cost
   starminal/         The plugin: its settings, hooks and command. The build adds dist/
   starminal-usage/   The add-on
+  .claude-plugin/    The same list of plugins, for an install from this folder
   test/              Runs the built files the way Claude Code does
 
 web/                 The page
-  public/            The tab icon
+  public/            The tab icon and the licenses of the fonts
+  licenses/          Collects the licenses of the libraries into the built page
   src/
     index.css        Colors, fonts, shapes and shadows
     fonts.css        The font files, one for Latin and one for Thai in each role
@@ -115,9 +134,9 @@ web/                 The page
   test/              Tests for the logic
   e2e/               Tests that click through the page in Chrome
 
-scripts/             Small tools for development, and the build of the plugins
-.claude-plugin/      The list of plugins that Claude Code reads from this repository
-.github/workflows/   The checks GitHub runs on every push
+scripts/             Small tools for development, and the build and release of the plugins
+.claude-plugin/      The list of plugins that Claude Code reads from GitHub
+.github/workflows/   The checks GitHub runs on every push, and the release for every tag
 ```
 
 Folders are split by job, not by file type. A file ends in `.tsx` when it has markup such as `<div>` in it, and in `.ts` when it does not.
@@ -159,4 +178,4 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 
 ## License
 
-MIT
+MIT. The fonts and libraries that come with the page keep their own licenses, and the build puts all of them beside the page in `font-licenses.txt` and `library-licenses.txt`.

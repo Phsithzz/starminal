@@ -3,7 +3,7 @@
   "description": "See every AI coding session on your computer live on one local page",
   "owner": { "name": "Phsithzz" },
   "plugins": [
-    { "name": "starminal", "source": "./plugin/starminal", "description": "See every AI coding session on this computer live on one local page" },
-    { "name": "starminal-usage", "source": "./plugin/starminal-usage", "description": "Add-on: plan limits, context and cost on the Starminal page" }
+    { "name": "starminal", "source": { "source": "git-subdir", "url": "https://github.com/Phsithzz/starminal.git", "path": "starminal", "ref": "release" }, "description": "See every AI coding session on this computer live on one local page" },
+    { "name": "starminal-usage", "source": { "source": "git-subdir", "url": "https://github.com/Phsithzz/starminal.git", "path": "starminal-usage", "ref": "release" }, "description": "Add-on: plan limits, context and cost on the Starminal page" }
   ]
 }

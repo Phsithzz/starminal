@@ -1,0 +1,35 @@
+name: release
+
+# A tag such as v0.1.0 builds both plugins and puts them on the branch `release`, where Claude Code installs them from.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/pack-release.mjs --tag "$GITHUB_REF_NAME"
+      - name: Put it on the branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --force release
+          tree=$(git write-tree --prefix=release/)
+          last=$(git ls-remote origin refs/heads/release | cut -f1)
+          if [ -n "$last" ]; then git fetch --quiet --depth=1 origin "$last"; fi
+          commit=$(git commit-tree "$tree" ${last:+-p "$last"} -m "Starminal $GITHUB_REF_NAME")
+          git push origin "$commit:refs/heads/release"
