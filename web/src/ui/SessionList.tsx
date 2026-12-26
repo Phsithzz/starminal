@@ -10,7 +10,10 @@ type Props = { sessions: Session[]; now: number; filter: Filter; selected: strin
 export function SessionList({ sessions, now, filter, selected, onPick }: Props) {
   const text = useText()
   const open = useRef<HTMLLIElement>(null)
-  useEffect(() => open.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [selected])
+  useEffect(() => {
+    // On a phone the list is a part of the page, so this would push the scene out of view.
+    if (matchMedia('(min-width: 861px)').matches) open.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selected])
 
   const shown = sortForList(sessions).filter(s => matches(filter, s))
   if (!sessions.length) return <div className="p-3"><Caption title={text.empty.title}>{text.empty.body}</Caption></div>
