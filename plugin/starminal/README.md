@@ -10,9 +10,9 @@ You need Node.js 20.19 or newer from https://nodejs.org.
 
 ## What it reads
 
-A small program runs after each step of a session and passes on your prompt, the name of the tool, the command or file name, the lines an edit changed and the last words of the answer. It runs in the background, so Claude never waits for it, and it cannot approve, change or stop anything.
+A small program runs after each step of a session and passes on your prompt, the name of the tool, the command or file name, the lines an edit changed and the last message of each answer. It runs in the background, so Claude never waits for it, and it cannot approve, change or stop anything.
 
-Contents of files that usually hold secrets, such as `.env`, are never passed on, and keys inside commands are hidden.
+Contents of files that usually hold secrets, such as `.env`, are never passed on, and keys inside commands and answers are hidden when they look like keys.
 
 ## Where it goes
 

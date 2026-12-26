@@ -34,7 +34,7 @@ For the second one, run `claude plugin install starminal-usage@starminal`.
 
 ### What it keeps
 
-The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, for at most 7 days. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
+The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, with their newest edits and last answers, for at most 7 days. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
 
 ### Remove it
 
