@@ -46,6 +46,8 @@ export function Rig({ plan, layout, tall, selected, file, area, onEnter, onUp }:
     want.turn -= Math.round((want.turn - view.turn) / (2 * Math.PI)) * 2 * Math.PI
   }, [level, selected, file, stage, view, want])
 
+  // What was under the pointer belongs to the level the user just left.
+  useEffect(() => { stage.hover.id = null }, [stage, selected, file])
   useEffect(() => { want.far = rest() }, [selected, file, plan, aspect]) // eslint-disable-line -- rest reads exactly these
 
   const latest = useRef({ rest, selected, file, onEnter, onUp })
