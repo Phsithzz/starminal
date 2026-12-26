@@ -132,6 +132,13 @@ describe('the rest', () => {
     expect(res.text).not.toContain('outside')
   })
 
+  test('without the page the server still takes changes', async () => {
+    const bare = createApp({ hub, token: TOKEN, version: '1.2.3', webDir: join(tmpdir(), 'not-there'), onQuit })
+    app.removeAllListeners('request').on('request', bare)
+    expect((await call('/')).status).toBe(404)
+    expect((await post('[]')).status).toBe(204)
+  })
+
   test('other methods are refused', async () => {
     expect((await call('/', { method: 'POST' })).status).toBe(405)
     expect((await call('/api/changes', { headers: key })).status).toBe(405)

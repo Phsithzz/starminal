@@ -1,0 +1,7 @@
+{
+  "name": "starminal",
+  "owner": { "name": "Phsithzz" },
+  "plugins": [
+    { "name": "starminal", "source": "./plugin/starminal", "description": "See every AI coding session on this computer live on one local page" }
+  ]
+}

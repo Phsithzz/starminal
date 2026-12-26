@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
 import { readChange } from '@starminal/shared'
@@ -99,6 +99,8 @@ function stream(res: ServerResponse, hub: Hub) {
 
 /** Only files found here at the start can ever be sent, so no address can reach outside the folder. */
 function listFiles(dir: string): Map<string, string> {
+  // Without the page the sessions are still worth keeping, for when it is back.
+  if (!existsSync(dir)) return new Map()
   const found = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile())
   return new Map(found.map(f => {
     const full = join(f.parentPath, f.name)

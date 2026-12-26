@@ -1,13 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { watchClaude } from './claudeList'
-import type { Home } from './home'
+import { PORT, type Home } from './home'
 import { createApp } from './http'
 import { createHub, type Hub } from './hub'
 import { readSaved, saveSoon } from './save'
 import { takePort } from './single'
 
-export const PORT = 47700
 const MINUTE = 60_000
 
 type Options = { home: Home; version: string; port?: number; webDir?: string; idleMs?: number; tickMs?: number; list?(): Promise<unknown> }

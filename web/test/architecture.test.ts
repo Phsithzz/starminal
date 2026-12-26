@@ -7,6 +7,8 @@ const ROOT = resolve(import.meta.dirname, '../..')
 const RULES: Record<string, string[]> = {
   'shared/src': ['shared/src'],
   'server/src': ['server/src', 'shared/src'],
+  // A hook runs for every step of the AI, so it takes only what it needs from the server.
+  'plugin/src': ['plugin/src', 'shared/src', 'server/src/home', 'server/src/single'],
   'web/src/lib': ['web/src/lib', 'shared/src'],
   'web/src/source': ['web/src/source', 'web/src/lib', 'shared/src'],
   'web/src/ui/kit': ['web/src/ui/kit'],
@@ -15,9 +17,9 @@ const RULES: Record<string, string[]> = {
   'web/src/app': ['web/src', 'shared/src'],
 }
 const layerOf = (file: string) => Object.keys(RULES).filter(l => file.startsWith(l + '/')).sort((a, b) => b.length - a.length)[0]
-const inside = (file: string, folders: string[]) => folders.some(f => file.startsWith(f + '/'))
+const inside = (file: string, folders: string[]) => folders.some(f => file === f || file.startsWith(f + '/'))
 
-const files = ['shared/src', 'server/src', 'web/src'].flatMap(dir =>
+const files = ['shared/src', 'server/src', 'plugin/src', 'web/src'].flatMap(dir =>
   readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f)).map(f => `${dir}/${f.replace(/\\/g, '/')}`))
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
 const importsOf = (file: string) => [...read(file).matchAll(/^(?:import\s*'|(?:import|export|\}).*\sfrom\s*')([^']+)'|\bimport\('([^']+)'\)/gm)].map(m => (m[1] ?? m[2])!)
@@ -29,7 +31,7 @@ test('every source file belongs to a layer', () => {
 
 test('layers import only from the layers below them', () => {
   const broken = files.flatMap(file => importsOf(file).flatMap(path => {
-    const target = path === '@starminal/shared' ? 'shared/src/index' : path.startsWith('.') ? relative(ROOT, resolve(ROOT, file, '..', path)).replace(/\\/g, '/') : null
+    const target = path === '@starminal/shared' ? 'shared/src/index' : path.startsWith('@starminal/server/') ? path.replace('@starminal/server', 'server/src') : path.startsWith('.') ? relative(ROOT, resolve(ROOT, file, '..', path)).replace(/\\/g, '/') : null
     return target && !inside(target, RULES[layerOf(file)!]!) ? [`${file} → ${target}`] : []
   }))
   expect(broken).toEqual([])
@@ -39,8 +41,8 @@ test('the shared layer uses no library, DOM or Node module', () => {
   expect(files.filter(f => f.startsWith('shared/')).flatMap(f => importsOf(f).filter(p => !p.startsWith('.')).map(p => `${f} → ${p}`))).toEqual([])
 })
 
-test('the server uses only what comes with Node', () => {
-  const others = files.filter(f => f.startsWith('server/')).flatMap(f => importsOf(f).filter(p => !/^(\.|node:|@starminal\/shared$)/.test(p)).map(p => `${f} → ${p}`))
+test('the server and the plugin use only what comes with Node', () => {
+  const others = files.filter(f => /^(server|plugin)\//.test(f)).flatMap(f => importsOf(f).filter(p => !/^(\.|node:|@starminal\/)/.test(p)).map(p => `${f} → ${p}`))
   expect(others).toEqual([])
 })
 

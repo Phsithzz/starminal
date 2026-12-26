@@ -15,8 +15,5 @@ process.on('uncaughtException', error => {
   process.exit(1)
 })
 
-const running = await serve({
-  home, version: STARMINAL_VERSION, webDir: join(import.meta.dirname, 'web'), list: askClaude,
-  ...(process.env.STARMINAL_PORT && { port: Number(process.env.STARMINAL_PORT) }),
-})
+const running = await serve({ home, version: STARMINAL_VERSION, webDir: join(import.meta.dirname, 'web'), list: askClaude })
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => void running?.stop().then(() => process.exit(0)))

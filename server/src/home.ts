@@ -5,6 +5,8 @@ import { join } from 'node:path'
 
 export type Home = { dir: string; token: string; stateFile: string; infoFile: string }
 
+/** Where the server runs, unless another program is there. */
+export const PORT = Number(process.env.STARMINAL_PORT) || 47700
 const DEFAULT_DIR = () => process.env.STARMINAL_HOME || join(homedir(), '.starminal')
 
 /** The folder with everything Starminal keeps on this computer. Makes it, and its secret key, the first time. */
