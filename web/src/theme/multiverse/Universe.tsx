@@ -18,7 +18,7 @@ import { Sparks } from './Sparks'
 import { GLOW, type Live, useShader, useStage, zoomed } from './stage'
 import { Town } from './Town'
 
-const SPHERE = new IcosahedronGeometry(1, 24)
+const SPHERE = new IcosahedronGeometry(1, 14)
 const FILES_SHOWN = 5
 
 type Props = {

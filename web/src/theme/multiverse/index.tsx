@@ -1,11 +1,12 @@
 import type { Session } from '@starminal/shared'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { matches } from '../../lib/sessions'
 import type { ThemeProps } from '../types'
 import { Core } from './Core'
 import { arrange, sizeOf, towerRow } from './layout'
 import { Links } from './Links'
+import { pace } from './pace'
 import { Pows } from './Pows'
 import { Rig } from './Rig'
 import { Sky } from './Sky'
@@ -16,6 +17,8 @@ import { Universe } from './Universe'
 export default function Multiverse(props: ThemeProps) {
   const area = useRef<HTMLDivElement>(null!), labels = useRef<HTMLDivElement>(null!)
   const [run, setRun] = useState(0)
+  const [sharpness, setSharpness] = useState(() => Math.min(1.75, Math.max(1, devicePixelRatio)))
+  const soften = useCallback(() => setSharpness(s => Math.max(0.5, s * 0.7)), [])
   const [stage] = useState<Stage>(() => ({
     clock: { time: { value: 0 }, dt: 0, move: 0, ease: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches },
     live: new Map(), hover: { id: null }, labels,
@@ -23,12 +26,12 @@ export default function Multiverse(props: ThemeProps) {
   return (
     <div ref={area} className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing">
       {/* legacy, linear and flat keep the colors exactly as the shaders write them. */}
-      <Canvas key={run} legacy linear flat frameloop="never" dpr={[1, 1.75]} camera={{ fov: 40, near: 0.05, far: 300 }}
+      <Canvas key={run} legacy linear flat frameloop="never" dpr={sharpness} camera={{ fov: 40, near: 0.05, far: 300 }}
         onPointerMissed={e => { if (e.type === 'click') props.onUp() }}
         // After the graphics card was lost and came back, start the scene again.
         onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextrestored', () => setRun(n => n + 1), { once: true })}>
         <StageContext value={stage}>
-          <Ticker stage={stage} />
+          <Ticker stage={stage} onSlow={soften} />
           <Sky />
           <Sessions {...props} area={area} />
         </StageContext>
@@ -38,20 +41,26 @@ export default function Multiverse(props: ThemeProps) {
   )
 }
 
-/** Draws about 70 times a second, about 20 when the user looks elsewhere, and not at all in a hidden tab. */
-function Ticker({ stage: { clock } }: { stage: Stage }) {
+/**
+ * Draws about 70 times a second, about 20 when the user looks elsewhere, and not at all in a hidden tab.
+ * A computer that cannot keep up gets a softer picture instead of a slow one.
+ */
+function Ticker({ stage: { clock }, onSlow }: { stage: Stage; onSlow(): void }) {
   const advance = useThree(s => s.advance)
   useEffect(() => {
-    let last = 0, request = 0
+    const tooSlow = pace()
+    let last = 0, before = 0, request = 0
     const loop = (ms: number) => {
       request = requestAnimationFrame(loop)
+      if (before && tooSlow(ms - before)) onSlow()
+      before = ms
       if (ms - last < (document.hasFocus() ? 12 : 48)) return
       last = ms
       advance(ms / 1000)
     }
     request = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(request)
-  }, [advance])
+  }, [advance, onSlow])
   useFrame((_, delta) => {
     clock.dt = Math.min(0.12, Math.max(0, delta))
     clock.move = clock.calm ? 0 : clock.dt
