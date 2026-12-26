@@ -32,9 +32,9 @@ function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
 
   switch (raw.hook_event_name) {
     case 'SessionStart':
-      return [{ type: 'start' }]
+      return [{ type: 'start', ...(raw._parent && { parentId: String(raw._parent) }) }]
     case 'UserPromptSubmit':
-      return [{ type: 'prompt', text: userWords(String(raw.prompt ?? '')) }]
+      return [...(raw._parent ? [{ type: 'start', parentId: String(raw._parent) } as const] : []), { type: 'prompt', text: userWords(String(raw.prompt ?? '')) }]
     case 'PreToolUse':
       if (tool === 'AskUserQuestion') return []
       return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, cwd), ...agent }]
@@ -46,7 +46,7 @@ function bodies(raw: Raw, cwd: string, at: number): ChangeBody[] {
       return [{ type: 'stepEnd', tool, ok: false, ...agent, step: raw.is_interrupt && step.kind === 'test' ? { ...step, kind: 'run' } : step }]
     }
     case 'PermissionRequest':
-      return [{ type: 'ask', ask: askOf(tool, input, cwd) }]
+      return [{ type: 'ask', ask: askOf(tool, input, cwd) }, ...(FOR_USER.has(tool) ? [{ type: 'waiting' } as const] : [])]
     case 'Notification':
       return raw.notification_type === 'permission_prompt' ? [{ type: 'waiting' }] : []
     case 'SubagentStart':
@@ -181,6 +181,9 @@ function askOf(tool: string, input: Raw, cwd: string): Ask {
   return { kind: 'permission', text: stepOf(tool, input, cwd).target, tool }
 }
 
+/** Only the user can answer these. Any other request may be settled by a rule or by auto mode. */
+const FOR_USER = new Set(['AskUserQuestion', 'ExitPlanMode'])
+
 const PLAN_STATE: Record<string, PlanItem['state']> = { in_progress: 'doing', completed: 'done' }
 
 /** The step list, from the terminal's to-do tool or from the plan tool of the desktop app. */
@@ -200,5 +203,19 @@ function usageOf(e: Raw): ChangeBody {
     ...(Array.isArray(e.rateLimits) && {
       limits: e.rateLimits.map((l: Raw) => ({ kind: String(l.kind), percentUsed: Number(l.percentUsed), ...(l.resetsAt && { resetsAt: String(l.resetsAt) }) })),
     }),
+  }
+}
+
+/* ---------- forks ---------- */
+
+/** The session that this one was forked from. It is in the first lines of the saved conversation, once the first prompt is sent. */
+export function parentOf(transcriptHead: string): string | undefined {
+  const line = transcriptHead.split('\n').find(l => l.includes('"type":"derived-from"'))
+  try {
+    const { sessions } = JSON.parse(line ?? '{}')
+    const id = Array.isArray(sessions) && sessions.filter(s => s?.via === 'fork').at(-1)?.id
+    return typeof id === 'string' ? id : undefined
+  } catch {
+    return undefined
   }
 }

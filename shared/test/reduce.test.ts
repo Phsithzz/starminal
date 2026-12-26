@@ -139,6 +139,26 @@ describe('the step list', () => {
   })
 })
 
+describe('sessions known only from a list', () => {
+  const seen = (status: 'working' | 'waiting' | 'done'): ChangeBody => ({ type: 'seen', status, startedAt: 5 })
+
+  test('get a card that says so, until they send something themselves', () => {
+    expect(one([seen('working')])).toMatchObject({ name: 'shop', status: 'working', seenOnly: true, startedAt: 5 })
+    expect(one([seen('working'), seen('done')])).toMatchObject({ status: 'done', seenOnly: true })
+    expect(one([seen('working'), { type: 'prompt', text: 'x' }]).seenOnly).toBeUndefined()
+  })
+
+  test('the list can correct a status but keeps everything else', () => {
+    const s = one([{ type: 'start' }, { type: 'prompt', text: 'x' }, edited('a.ts'), { type: 'agentStart', agent: { id: 'x1', type: 'Explore' } }, seen('done')])
+    expect(s).toMatchObject({ status: 'done', title: 'x', touched: ['a.ts'], agents: [], startedAt: 1000 })
+    expect(s.seenOnly).toBeUndefined()
+  })
+
+  test('being on the list is not activity', () => {
+    expect(one([{ type: 'prompt', text: 'x' }, seen('working')]).lastEventAt).toBe(1000)
+  })
+})
+
 describe('sessions that come and go', () => {
   test('a session first seen in the middle still gets a usable card', () => {
     expect(one([{ type: 'step', step: { kind: 'run', target: 'npm test' } }])).toMatchObject({ name: 'shop', title: '', status: 'working', startedAt: 1000 })
@@ -153,6 +173,17 @@ describe('sessions that come and go', () => {
 
   test('a late message does not reopen a closed session', () => {
     expect(one([{ type: 'end' }, { type: 'idle' }, { type: 'usage', costUsd: 1 }])).toMatchObject({ status: 'closed', costUsd: 1 })
+  })
+
+  test('a status that arrives late does not replace a newer one', () => {
+    const now = play([{ type: 'prompt', text: 'x' }, { type: 'step', step: { kind: 'run', target: 'ls' } }, { type: 'turnEnd' }])
+    const late = reduce(now, { session: 'a', at: 2500, type: 'step', step: { kind: 'run', target: 'ls' } })
+    expect(late.sessions[0]).toMatchObject({ status: 'done', statusAt: 3000 })
+    expect(late.sessions[0]!.now).toBeUndefined()
+  })
+
+  test('a fork that tells its parent late is still linked', () => {
+    expect(one([{ type: 'start' }, { type: 'start', parentId: 'p' }, { type: 'prompt', text: 'x' }])).toMatchObject({ parentId: 'p', status: 'working' })
   })
 
   test('the name does not change when the AI moves to another folder', () => {

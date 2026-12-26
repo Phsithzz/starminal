@@ -59,6 +59,8 @@ export type Session = {
   costUsd?: number
   model?: string
   parentId?: string
+  /** Only its name and status are known: it was open before it could send anything itself. */
+  seenOnly?: true
 }
 
 export type State = { sessions: Session[]; limits: Limit[] }
@@ -89,4 +91,6 @@ export type ChangeBody =
   | { type: 'agentStart'; agent: Agent }
   | { type: 'agentEnd'; id: string }
   | { type: 'usage'; context?: Session['context']; costUsd?: number; limits?: Limit[] }
+  /** A list of open sessions shows this one. It says nothing about what the session did. */
+  | { type: 'seen'; status: Exclude<Status, 'closed'>; startedAt?: number }
   | { type: 'end' }

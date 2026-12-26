@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { EMPTY, fromClaude, reduce, userWords } from '../src/index'
+import { EMPTY, fromClaude, parentOf, reduce, userWords } from '../src/index'
 import type { Change, Session, State } from '../src/index'
 
 /** Real events, recorded from Claude Code 2.1.358 and cleaned by scripts/scrub-fixtures.mjs. */
@@ -122,6 +122,36 @@ describe('edits', () => {
 test('permission for a command shows the command', () => {
   expect(hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'npm install leaflet' } }))
     .toMatchObject([{ type: 'ask', ask: { kind: 'permission', text: 'npm install leaflet', tool: 'Bash' } }])
+})
+
+test('a question for the user means waiting at once, a permission may still be given without them', () => {
+  const kinds = (tool_name: string, tool_input: object = {}) => hook('PermissionRequest', { tool_name, tool_input }).map(c => c.type)
+  expect(kinds('AskUserQuestion', { questions: [{ question: 'Which name?' }] })).toEqual(['ask', 'waiting'])
+  expect(kinds('ExitPlanMode')).toEqual(['ask', 'waiting'])
+  expect(kinds('Bash', { command: 'ls' })).toEqual(['ask'])
+})
+
+describe('a forked session', () => {
+  const line = (sessions: object[]) => JSON.stringify({ type: 'derived-from', v: 1, sessionId: 'c', sessions })
+  const file = (...lines: string[]) => ['{"type":"mode","mode":"normal"}', ...lines, '{"type":"user"}'].join('\n')
+
+  test('came from the last fork in its file', () => {
+    expect(parentOf(file(line([{ id: 'x', via: 'subprocess', started: 'a' }, { id: 'a', via: 'fork' }, { id: 'b', via: 'fork' }, { id: 'x', via: 'subprocess', started: 'c' }])))).toBe('b')
+  })
+
+  test.each([
+    ['no such line', file()],
+    ['only other origins', file(line([{ id: 'x', via: 'subprocess' }]))],
+    ['a line that was cut', file().slice(0, 20) + '\n' + line([{ id: 'a', via: 'fork' }]).slice(0, -5)],
+    ['an unexpected shape', '{"type":"derived-from","sessions":"a"}\n{"type":"derived-from","sessions":[null,{"via":"fork"}]}'],
+    ['an empty file', ''],
+  ])('has no known parent with %s', (_, text) => expect(parentOf(text)).toBeUndefined())
+
+  test('tells its parent with the first prompt', () => {
+    expect(hook('SessionStart', { _parent: 'p' })).toMatchObject([{ type: 'start', parentId: 'p' }])
+    expect(hook('UserPromptSubmit', { prompt: 'Go', _parent: 'p' })).toMatchObject([{ type: 'start', parentId: 'p' }, { type: 'prompt', text: 'Go' }])
+    expect(hook('UserPromptSubmit', { prompt: 'Go' })).toHaveLength(1)
+  })
 })
 
 test('an interrupted turn is idle, a failed one says why', () => {

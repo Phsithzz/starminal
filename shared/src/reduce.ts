@@ -11,7 +11,13 @@ export const EMPTY: State = { sessions: [], limits: [] }
 export function reduce(state: State, change: Change): State {
   const index = state.sessions.findIndex(s => s.id === change.session)
   const before = index < 0 ? newSession(change) : state.sessions[index]!
-  const after = { ...apply(before, change), lastEventAt: Math.max(before.lastEventAt, change.at) }
+  const after = apply(before, change)
+  if (change.type === 'seen') {
+    if (index < 0) Object.assign(after, { seenOnly: true, startedAt: change.startedAt ?? change.at })
+  } else {
+    after.lastEventAt = Math.max(before.lastEventAt, change.at)
+    delete after.seenOnly
+  }
   // The first folder is the name. A later one only means that the AI moved.
   if (!after.name && change.name) after.name = change.name
   if (change.model) after.model = change.model
@@ -37,11 +43,12 @@ function newSession(c: Change): Session {
   }
 }
 
+/** Always gives a new object. */
 function apply(s: Session, c: Change): Session {
   switch (c.type) {
     case 'start': {
       const open = s.status === 'closed' ? to(s, 'done', c.at) : s
-      return c.parentId ? { ...open, parentId: c.parentId } : open
+      return { ...open, ...(c.parentId && { parentId: c.parentId }) }
     }
     case 'prompt':
       return {
@@ -51,12 +58,13 @@ function apply(s: Session, c: Change): Session {
         plan: s.plan?.every(p => p.state === 'done') ? undefined : s.plan,
       }
     case 'step':
+      if (isLate(s, c.at)) return { ...s }
       // Another tool can start while one waits for an answer, so a step never ends the waiting.
       return { ...(s.status === 'waiting' ? s : to(s, 'working', c.at)), now: c.agent ? s.now : c.step }
     case 'stepEnd': {
       const answered = s.status === 'waiting' && c.tool !== undefined && c.tool === s.ask?.tool
       const next = answered ? to(s, 'working', c.at) : s
-      return c.ok && c.file ? addFile(next, c.file) : next
+      return c.ok && c.file ? addFile(next, c.file) : { ...next }
     }
     case 'ask':
       return { ...s, ask: c.ask }
@@ -64,11 +72,11 @@ function apply(s: Session, c: Change): Session {
     case 'working':
       return to(s, c.type, c.at)
     case 'idle':
-      return s.status === 'closed' ? s : { ...to(s, 'done', c.at), agents: [] }
+      return s.status === 'closed' ? { ...s } : { ...to(s, 'done', c.at), agents: [] }
     case 'says':
       return { ...s, says: c.text }
     case 'turnEnd':
-      return s.agents.length ? s : to(s, 'done', c.at)
+      return s.agents.length ? { ...s } : to(s, 'done', c.at)
     case 'plan':
       return { ...s, plan: c.items }
     case 'planItem':
@@ -81,12 +89,18 @@ function apply(s: Session, c: Change): Session {
       return { ...s, agents: s.agents.filter(a => a.id !== c.id) }
     case 'usage':
       return { ...s, context: c.context ?? s.context, costUsd: c.costUsd ?? s.costUsd }
+    case 'seen':
+      return { ...to(s, c.status, c.at), ...(c.status === 'done' && { agents: [] }) }
     case 'end':
       return { ...to(s, 'closed', c.at), agents: [] }
   }
 }
 
+/** Each event comes from its own small program, so an older one can arrive after a newer one. */
+const isLate = (s: Session, at: number) => at < s.statusAt
+
 function to(s: Session, status: Status, at: number): Session {
+  if (isLate(s, at)) return { ...s }
   return {
     ...s,
     status,
