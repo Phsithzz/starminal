@@ -18,9 +18,12 @@
     "test": "npm test --workspaces --if-present",
     "e2e": "npm run e2e -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "pictures": "node scripts/pictures.mjs"
+    "pictures": "node scripts/pictures.mjs",
+    "texts:push": "tolgee push",
+    "texts:pull": "tolgee pull"
   },
   "devDependencies": {
+    "@tolgee/cli": "^2.21.1",
     "@types/node": "^24.19.5",
     "gifenc": "^1.0.3",
     "pngjs": "^7.0.0",

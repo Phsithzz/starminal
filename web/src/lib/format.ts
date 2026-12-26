@@ -3,12 +3,12 @@ import { TEXT, type Lang } from './i18n'
 
 /** The two biggest units, such as `1h 12m`. */
 export function duration(ms: number, lang: Lang): string {
-  const u = TEXT[lang].units
+  const text = TEXT[lang].duration
   const seconds = Math.max(0, Math.floor(ms / 1000))
   const d = Math.floor(seconds / 86400), h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60
-  if (d) return `${d}${u.d} ${h}${u.h}`
-  if (h) return `${h}${u.h} ${m}${u.m}`
-  return m ? `${m}${u.onlyM}` : `${seconds}${u.s}`
+  if (d) return text.days(d, h)
+  if (h) return text.hours(h, m)
+  return m ? text.minutes(m) : text.seconds(seconds)
 }
 
 /** After its reset time a limit starts over, so the old percent means nothing until new data comes. */

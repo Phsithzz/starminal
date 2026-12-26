@@ -24,7 +24,7 @@ export function App() {
 
   useEffect(() => openSource(useApp.getState()), [])
   useEffect(() => useApp.getState().prune(now), [now])
-  useEffect(() => { document.title = (waiting ? text.tab(waiting) : '') + 'Starminal' }, [waiting, text])
+  useEffect(() => { document.title = (waiting ? `${text.tab(waiting)} ` : '') + 'Starminal' }, [waiting, text])
   useEffect(() => { document.documentElement.lang = app.lang }, [app.lang])
   useEffect(() => {
     // A page over the whole screen closes first, and the level behind it stays.

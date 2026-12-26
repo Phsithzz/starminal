@@ -1,0 +1,126 @@
+{
+  "ago": "{time}ก่อน",
+  "alert": "{name} รอคุณอยู่!",
+  "all": "พหุจักรวาล",
+  "app": {
+    "desktop": "แอป desktop",
+    "headless": "รันอัตโนมัติ",
+    "terminal": "terminal",
+    "unknown": "ไม่ทราบแอป",
+    "vscode": "VS Code"
+  },
+  "asks": {
+    "other": "รอคำตอบจากคุณ",
+    "permission": "ขออนุญาต: {text}",
+    "question": "ถามว่า: {text}"
+  },
+  "close": "ปิด",
+  "context": "Context ใช้ไป {percent}%",
+  "duration": {
+    "days": "{days} วัน {hours} ชม.",
+    "hours": "{hours} ชม. {minutes} นาที",
+    "minutes": "{minutes} นาที",
+    "seconds": "{seconds} วิ"
+  },
+  "empty": {
+    "body": "เปิด Claude Code แล้วสั่งงานสักอย่าง จักรวาลแรกจะโผล่ที่นี่เอง",
+    "filtered": "ไม่มี session ในกลุ่มนี้",
+    "title": "ยังไม่มี session"
+  },
+  "facts": {
+    "agents": "Sub-agent",
+    "cost": "ค่าใช้จ่ายประเมิน",
+    "files": "ไฟล์ที่แก้",
+    "lines": "บรรทัด"
+  },
+  "fail": "เทสพัง!",
+  "file": {
+    "close": "ปิดโค้ด",
+    "cut": "ยาวเกินไป โชว์เฉพาะช่วงแรก",
+    "hidden": "ไฟล์นี้อาจมีรหัสลับ จึงไม่โชว์เนื้อหา",
+    "less": "ย่อ",
+    "missing": "ไฟล์เก่ากว่านี้อีก {count} ไฟล์ไม่ได้เก็บไว้",
+    "next": "ถัดไป →",
+    "nth": "ไฟล์ {number}/{count}",
+    "open": "ดูโค้ด",
+    "prev": "← ก่อนหน้า",
+    "read": "อ่านโค้ดเต็มจอ",
+    "showAll": "ดูทั้งหมด {count} บรรทัด"
+  },
+  "filter": {
+    "all": "ทั้งหมด",
+    "done": "เสร็จ",
+    "waiting": "รอคุณ",
+    "working": "กำลังทำ"
+  },
+  "finished": "ทำเสร็จแล้ว",
+  "hint": {
+    "all": "คลิกฟองเพื่อเข้าไปดู ลากเพื่อหมุน",
+    "file": "สีฟ้าคือบรรทัดที่เพิ่ม สีแดงคือบรรทัดที่ลบ",
+    "noFiles": "ยังไม่มีไฟล์ที่แก้ คลิกที่ว่างเพื่อออก",
+    "seenOnly": "session นี้เปิดไว้ก่อนมี Starminal จึงยังไม่เห็นไฟล์ของมัน",
+    "session": "คลิกชื่อไฟล์เพื่อดูใกล้ ๆ คลิกที่ว่างเพื่อออก"
+  },
+  "label": {
+    "files": "รายการไฟล์",
+    "filter": "กรองรายการ",
+    "lang": "ภาษา",
+    "layout": "การจัดเรียง",
+    "path": "ระดับการซูม",
+    "scene": "ภาพ 3D ของทุก session",
+    "sessions": "รายการ session"
+  },
+  "layout": {
+    "rings": "ชั้นวงแหวน",
+    "tower": "หอคอย",
+    "web": "ใยจักรวาล"
+  },
+  "limit": {
+    "five_hour": "โควตา 5 ชั่วโมง",
+    "other": "โควตา",
+    "reset": "รีเซ็ตแล้ว รอข้อมูลใหม่",
+    "resetIn": "รีเซ็ตในอีก {time}",
+    "seven_day": "โควตารายสัปดาห์"
+  },
+  "link": {
+    "connecting": "กำลังเชื่อมต่อ",
+    "live": "สด",
+    "locked": "ยังเปิดหน้านี้ไม่ได้",
+    "lost": "หลุดการเชื่อมต่อ กำลังลองใหม่",
+    "sample": "ข้อมูลตัวอย่าง"
+  },
+  "locked": {
+    "body": "พิมพ์ /starminal:open ใน Claude เพื่อเปิดหน้านี้",
+    "title": "หน้านี้ล็อกอยู่"
+  },
+  "noPrompt": "ยังไม่ได้สั่งงาน",
+  "noScene": "โหลดภาพ 3D ไม่ได้ แต่รายการยังใช้ได้ตามปกติ",
+  "pass": "ผ่าน!",
+  "readSays": "อ่านข้อความเต็มจอ",
+  "ready": "พร้อมรับคำสั่งแรก",
+  "seenOnly": {
+    "body": "พิมพ์ /reload-plugins ใน session นั้น หรือปิดแล้วเปิดใหม่ จึงจะเห็นรายละเอียด",
+    "title": "เปิดไว้ก่อนมี Starminal"
+  },
+  "status": {
+    "closed": "ปิดแล้ว",
+    "done": "เสร็จแล้ว",
+    "waiting": "รอคุณ",
+    "working": "กำลังทำ"
+  },
+  "steps": "{done}/{all} ขั้น",
+  "tab": "({count} รอคุณ)",
+  "tagline": "ทุก session ของ AI ในหน้าเดียว",
+  "thinking": "กำลังคิด",
+  "verb": {
+    "agent": "ใช้ sub-agent",
+    "edit": "แก้",
+    "other": "ใช้",
+    "read": "อ่าน",
+    "run": "รัน",
+    "test": "เทส"
+  },
+  "waited": "รอ {time}",
+  "waitsIn": "รอคุณอยู่ที่ {app}",
+  "zoomOut": "ซูมออก"
+}

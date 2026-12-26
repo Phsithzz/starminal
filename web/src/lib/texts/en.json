@@ -1,0 +1,126 @@
+{
+  "ago": "{time} ago",
+  "alert": "{name} needs you!",
+  "all": "Multiverse",
+  "app": {
+    "desktop": "desktop app",
+    "headless": "automatic run",
+    "terminal": "terminal",
+    "unknown": "unknown app",
+    "vscode": "VS Code"
+  },
+  "asks": {
+    "other": "Waits for your answer",
+    "permission": "Asks to use: {text}",
+    "question": "Asks: {text}"
+  },
+  "close": "Close",
+  "context": "Context {percent}% used",
+  "duration": {
+    "days": "{days}d {hours}h",
+    "hours": "{hours}h {minutes}m",
+    "minutes": "{minutes} min",
+    "seconds": "{seconds}s"
+  },
+  "empty": {
+    "body": "Open Claude Code and give it a task. Its universe will appear here.",
+    "filtered": "No sessions in this group",
+    "title": "No sessions yet"
+  },
+  "facts": {
+    "agents": "Sub-agents",
+    "cost": "Est. cost",
+    "files": "Files",
+    "lines": "Lines"
+  },
+  "fail": "TEST FAILED!",
+  "file": {
+    "close": "Close the code",
+    "cut": "Too long, only the first part is shown",
+    "hidden": "This file may hold secrets, so its content is not shown",
+    "less": "Show less",
+    "missing": "{count} older files are not kept",
+    "next": "Next →",
+    "nth": "File {number}/{count}",
+    "open": "Show code",
+    "prev": "← Previous",
+    "read": "Read the code on the whole screen",
+    "showAll": "Show all {count} lines"
+  },
+  "filter": {
+    "all": "All",
+    "done": "Done",
+    "waiting": "Needs you",
+    "working": "Working"
+  },
+  "finished": "Finished",
+  "hint": {
+    "all": "Click a bubble to go in, drag to turn",
+    "file": "Blue is lines added, red is lines removed",
+    "noFiles": "No files changed yet, click empty space to leave",
+    "seenOnly": "This session was open before Starminal, so its files are not here",
+    "session": "Click a file name to look closer, click empty space to leave"
+  },
+  "label": {
+    "files": "Files",
+    "filter": "Filter the list",
+    "lang": "Language",
+    "layout": "Layout",
+    "path": "Zoom level",
+    "scene": "3D view of all sessions",
+    "sessions": "Sessions"
+  },
+  "layout": {
+    "rings": "Rings",
+    "tower": "Tower",
+    "web": "Web"
+  },
+  "limit": {
+    "five_hour": "5-hour limit",
+    "other": "Limit",
+    "reset": "Reset, waiting for new data",
+    "resetIn": "Resets in {time}",
+    "seven_day": "Weekly limit"
+  },
+  "link": {
+    "connecting": "Connecting",
+    "live": "Live",
+    "locked": "This page is locked",
+    "lost": "Connection lost, trying again",
+    "sample": "Sample data"
+  },
+  "locked": {
+    "body": "Type /starminal:open in Claude to open this page",
+    "title": "This page is locked"
+  },
+  "noPrompt": "No prompt yet",
+  "noScene": "The 3D view could not load. The list still works.",
+  "pass": "PASS!",
+  "readSays": "Read the message on the whole screen",
+  "ready": "Ready for its first task",
+  "seenOnly": {
+    "body": "Type /reload-plugins in it, or restart it, to see details",
+    "title": "Opened before Starminal"
+  },
+  "status": {
+    "closed": "Closed",
+    "done": "Done",
+    "waiting": "Needs you",
+    "working": "Working"
+  },
+  "steps": "{done}/{all} steps",
+  "tab": "({count} waiting)",
+  "tagline": "Every AI session on one page",
+  "thinking": "Thinking",
+  "verb": {
+    "agent": "Sub-agent:",
+    "edit": "Editing",
+    "other": "Using",
+    "read": "Reading",
+    "run": "Running",
+    "test": "Testing"
+  },
+  "waited": "Waiting {time}",
+  "waitsIn": "Needs you in {app}",
+  "zoomOut": "Zoom out"
+}

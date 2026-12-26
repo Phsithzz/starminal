@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/@tolgee/cli/schema.json",
+  "projectId": 37563,
+  "format": "JSON_TOLGEE",
+  "push": { "filesTemplate": "./web/src/lib/texts/{languageTag}.json" },
+  "pull": { "path": "./web/src/lib/texts", "languages": ["en", "th"], "fileStructureTemplate": "{languageTag}.{extension}" }
+}

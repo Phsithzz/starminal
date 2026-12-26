@@ -99,6 +99,16 @@ This opens the page with made-up sessions. Add `/#cards` to the address to see t
 | `claude plugin marketplace add ./plugin` | Installs from this folder instead of GitHub, so every session uses what you built last |
 | `claude --plugin-dir plugin/starminal` | Starts one session with the plugin from this folder, without an install |
 
+### Change the texts
+
+The words of the page are translated in Tolgee and kept in `web/src/lib/texts`, so the page itself never needs the internet. You can edit the files by hand, or let the two meet. Sign in once with `npx tolgee login`, then:
+
+```sh
+npm run texts:pull   # what changed in Tolgee comes into the files
+npm run texts:push   # what changed in the files goes to Tolgee
+npm test             # both languages complete, and nothing misspelled between { and }
+```
+
 ### Release it
 
 Raise `version` in the `plugin.json` of both plugins, and push a tag with the same number:
@@ -160,6 +170,7 @@ web/                 The page
       multiverse/    The 3D scene
     app/             Puts the page together and keeps its state
     lib/             Helpers with no look of their own: texts, time, sorting
+      texts/         Every word of the page, one file for each language
     source/          Where the sessions come from: the server, or made-up ones
   test/              Tests for the logic
   e2e/               Tests that click through the page in Chrome
@@ -179,7 +190,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | A session card | `web/src/ui/SessionCard.tsx`, and see every case at `/#cards` |
 | The order of the cards | `sortForList` in `web/src/lib/sessions.ts` |
 | Colors, shadows, and which font is used where | `web/src/index.css`, and the font files in `web/src/fonts.css` |
-| Any text, in Thai or English | `web/src/lib/i18n.tsx` |
+| Any text, in Thai or English | `web/src/lib/texts/en.json` and `th.json`, or in [Tolgee](https://tolgee.io), see below |
 | The red header and the limits | `web/src/ui/Header.tsx`, `LimitMeter.tsx` |
 | The Discord invite | `web/src/lib/links.ts` and the line in this README |
 | The filter above the cards | `web/src/ui/FilterBar.tsx` |
