@@ -2,10 +2,10 @@ import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from './IconButton'
 
-type Props = { name: string; title: ReactNode; close: string; onClose(): void; foot?: ReactNode; children: ReactNode }
+type Props = { name: string; title: ReactNode; close: string; onClose(): void; top?: ReactNode; foot?: ReactNode; children: ReactNode }
 
 /** Something to read over the whole screen. Escape, the cross and a click beside it close it. */
-export function BigPage({ name, title, close, onClose, foot, children }: Props) {
+export function BigPage({ name, title, close, onClose, top, foot, children }: Props) {
   const box = useRef<HTMLDialogElement>(null!)
   useLayoutEffect(() => {
     const dialog = box.current
@@ -22,7 +22,9 @@ export function BigPage({ name, title, close, onClose, foot, children }: Props) 
         <div className="min-w-0 flex-1">{title}</div>
         <IconButton icon="close" label={close} onClick={onClose} />
       </header>
-      <div className="thin-scroll min-h-0 flex-1 overflow-auto">{children}</div>
+      {top}
+      {/* Something else to read starts at its top. */}
+      <div key={name} className="thin-scroll min-h-0 flex-1 overflow-auto">{children}</div>
       {foot}
     </dialog>,
     document.body,

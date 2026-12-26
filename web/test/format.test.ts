@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { duration, gist, limitView, shortTarget } from '../src/lib/format'
+import { duration, gist, limitView, namesOf, shortTarget } from '../src/lib/format'
 import { TEXT } from '../src/lib/i18n'
 
 const S = 1000, M = 60 * S, H = 60 * M
@@ -50,4 +50,10 @@ test('the gist of a long answer is one short line without its marks', () => {
   expect(gist('```ts\nconst snake_case = 1\n```')).toBe('const snake_case = 1')
   expect(gist('เสร็จแล้ว')).toBe('เสร็จแล้ว')
   expect(gist('x '.repeat(4000)).length).toBeLessThanOrEqual(400)
+})
+
+test('files with the same name get as much of their folder as tells them apart', () => {
+  expect([...namesOf(['README.md', 'plugin/starminal/README.md', 'plugin/usage/README.md', 'web/src/a.ts']).values()])
+    .toEqual(['README.md', 'starminal/README.md', 'usage/README.md', 'a.ts'])
+  expect([...namesOf(['web/src/index.ts', 'shared/src/index.ts', 'xindex.ts']).values()]).toEqual(['web/src/index.ts', 'shared/src/index.ts', 'xindex.ts'])
 })

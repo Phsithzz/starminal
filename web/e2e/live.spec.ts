@@ -209,3 +209,52 @@ test('code opens over the whole screen with every line, and stays at its file', 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')).toHaveText(['Multiverse', 'coder'])
 })
+
+test('with many files, a list in the panel and tabs over the whole screen lead to each of them', async ({ page, live }) => {
+  const file = (path: string) => ({ type: 'file' as const, file: { path, added: 60, removed: 2, at: Date.now(), patch: Array.from({ length: 60 }, (_, i) => ({ sign: '+' as const, text: `${path} line ${i + 1}` })) } })
+  await live.send('busy', { type: 'prompt', text: 'x' }, ...Array.from({ length: 21 }, (_, i) => file(`src/part${i + 1}.txt`)), file('README.md'), file('plugin/README.md'))
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await cards(page).getByRole('button').click()
+
+  await page.getByRole('button', { name: 'File 20/20' }).click()
+  const list = page.getByRole('navigation', { name: 'Files' })
+  await expect(list.getByRole('button')).toHaveCount(20)
+  await expect(list.getByRole('button').first()).toHaveText('plugin/README.md+60 −2')
+  await expect(list.getByText('3 older files are not kept')).toBeAttached()
+  await expect(page.getByText('+ plugin/README.md line 1', { exact: true })).toBeHidden()
+  await list.getByRole('button', { name: 'part4.txt' }).click()
+  await expect(list).toBeHidden()
+  await expect(page.getByText('+ src/part4.txt line 1', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Zoom level' }).getByRole('button')).toHaveText(['Multiverse', 'busy', 'part4.txt'])
+
+  await page.getByRole('button', { name: 'Read the code on the whole screen' }).click()
+  const big = page.getByRole('dialog'), tabs = big.getByRole('navigation', { name: 'Files' }).getByRole('button')
+  await expect(tabs).toHaveCount(20)
+  await expect(big.locator('[aria-current=true]')).toHaveText('part4.txt')
+  await big.getByText('+ src/part4.txt line 60', { exact: true }).scrollIntoViewIfNeeded()
+  await tabs.filter({ hasText: 'plugin/README.md' }).click()
+  // The next file starts at its first line, and its tab is in view.
+  await expect(big.getByText('+ plugin/README.md line 1', { exact: true })).toBeInViewport()
+  await expect(big.locator('[aria-current=true]')).toHaveText('plugin/README.md')
+  await big.getByRole('button', { name: 'Previous' }).click()
+  await expect(big.locator('[aria-current=true]')).toHaveText('README.md')
+  await expect(big.locator('[aria-current=true]')).toBeInViewport({ ratio: 0.9 })
+})
+
+for (const width of [1280, 1000]) test(`the names beside the tower stay inside the scene, ${width} px wide`, async ({ page, live }) => {
+  await page.setViewportSize({ width, height: 585 })
+  const target = 'git status -sb | head -2; git checkout -q -b file-tabs; python scripts/very-long-command.py --with --many --words'
+  for (const name of ['secret-plan', 'desktop-check', 'a-project-with-a-long-name']) await live.send(name, { type: 'prompt', text: 'x' }, { type: 'step', step: { kind: 'run', target } })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await page.getByRole('button', { name: 'Tower' }).click()
+  const scene = page.getByRole('region', { name: /3D/ }), edge = (await scene.boundingBox())!
+  for (const name of ['secret-plan', 'desktop-check', 'a-project-with-a-long-name']) {
+    const label = scene.getByRole('button', { name })
+    await expect(async () => {
+      const box = (await label.boundingBox())!
+      expect(box.x + box.width).toBeLessThan(edge.x + edge.width)
+      // At least as wide as on a phone.
+      expect(box.width).toBeGreaterThanOrEqual(152)
+    }).toPass({ timeout: 10_000 })
+  }
+})

@@ -35,3 +35,13 @@ export function gist(text: string, max = 400): string {
     .replace(/\s+/g, ' ').trim()
   return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
 }
+
+/** A short name for each path. Files with the same name also get the folders that tell them apart. */
+export function namesOf(paths: string[]): Map<string, string> {
+  const tail = (path: string, parts: number) => path.split('/').slice(-parts).join('/')
+  return new Map(paths.map(path => {
+    let parts = 1
+    while (tail(path, parts) !== path && paths.some(p => p !== path && tail(p, parts) === tail(path, parts))) parts++
+    return [path, tail(path, parts)]
+  }))
+}

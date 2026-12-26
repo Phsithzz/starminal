@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BackSide, Color, type Group, IcosahedronGeometry, type Mesh, Vector3 } from 'three'
 import { onBeat } from '../../lib/beat'
-import { shortTarget } from '../../lib/format'
+import { namesOf, shortTarget } from '../../lib/format'
 import { TEXT, type Lang } from '../../lib/i18n'
 import { lookOf } from '../../lib/look'
 import { nameOf, type LayoutMode } from '../../lib/sessions'
@@ -46,6 +46,7 @@ export function Universe({ session: s, spot, layout, tall, oneLine, lang, dim, v
   useEffect(() => { stage.live.set(s.id, me); return () => void stage.live.delete(s.id) }, [stage, s.id, me])
 
   const files = filesAround(me.slots, s.files, file)
+  const names = useMemo(() => namesOf(s.files.map(f => f.path)), [s.files])
 
   const paint = () => ({ a: { value: new Color(look.a) }, g: { value: new Color(look.glow) }, sd: { value: look.seed * 0.7 + 2 } })
   const inside = useShader(INSIDE, paint, { side: BackSide })
@@ -119,7 +120,7 @@ export function Universe({ session: s, spot, layout, tall, oneLine, lang, dim, v
         <Helper id={s.id} live={me} glow={look.glow} busy={busy} />
         {s.agents.slice(0, 6).map((a, i) => <Moon key={a.id} index={i} live={me} glow={look.glow} glass={glassBall} />)}
         {files.map(f => (
-          <Atom key={f.path} file={f} slot={me.slots.get(f.path)!} live={me} glow={look.glow} inside={view === 'in'} opened={file !== null}
+          <Atom key={f.path} file={f} name={names.get(f.path)!} slot={me.slots.get(f.path)!} live={me} glow={look.glow} inside={view === 'in'} opened={file !== null}
             onOpen={file === null ? () => onFile(f.path) : undefined} />
         ))}
       </group>

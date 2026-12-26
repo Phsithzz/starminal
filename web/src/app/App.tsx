@@ -42,7 +42,7 @@ export function App() {
             <Scene onFail={() => setSceneFailed(true)} />
             <StageControls session={selected} file={app.file} layout={app.layout} sceneFailed={sceneFailed}
               onAll={() => app.pick(null)} onSession={() => app.openFile(null)} onUp={app.up} onLayout={app.setLayout} />
-            {selected && <FilePanel session={selected} file={app.file} open={app.code} onFile={app.openFile} onOpen={app.showCode} />}
+            {selected && <FilePanel key={selected.id} session={selected} file={app.file} open={app.code} onFile={app.openFile} onOpen={app.showCode} />}
           </section>
           <aside aria-label={text.label.sessions} className="thin-scroll border-black bg-page wide:overflow-y-auto wide:border-r-3">
             <FilterBar sessions={sessions} value={app.filter} onChange={app.setFilter} />

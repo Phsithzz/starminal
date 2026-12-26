@@ -1,5 +1,5 @@
 import type { Session } from '@starminal/shared'
-import { baseName } from '../lib/format'
+import { namesOf } from '../lib/format'
 import { useText } from '../lib/i18n'
 import { LAYOUTS, nameOf, type LayoutMode } from '../lib/sessions'
 import { Switch } from './kit/Switch'
@@ -15,7 +15,7 @@ export function StageControls({ session, file, layout, sceneFailed, onAll, onSes
   const path = [
     { name: text.all, go: onAll },
     ...(session ? [{ name: nameOf(session), go: onSession }] : []),
-    ...(session && file ? [{ name: baseName(file), go: () => {} }] : []),
+    ...(session && file ? [{ name: namesOf(session.files.map(f => f.path)).get(file) ?? file, go: () => {} }] : []),
   ]
   const hint = sceneFailed ? text.noScene
     : !session ? text.hint.all

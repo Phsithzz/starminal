@@ -32,6 +32,13 @@ export function Rig({ plan, layout, tall, selected, file, area, onEnter, onUp }:
     return file ? universe.planet * 1.75 : universe.planet * 8.6 * Math.max(1, (wide ? 1.6 : 0.95) / aspect)
   }
 
+  /** The names stand to the right of the tower, so the tower moves to the left, but not out of the picture. */
+  const towerShift = () => {
+    if (tall) return width * 0.22
+    const discs = (4.3 * height) / (2 * HALF_VIEW * rest())
+    return Math.max(0, Math.min(170, width / 2 - discs - 12))
+  }
+
   useEffect(() => { if (!selected) { want.turn = START.turn; want.tilt = TILT[layout] } }, [layout, selected, want])
 
   const level = (selected ? 1 : 0) + (file ? 1 : 0), lastLevel = useRef(0)
@@ -81,7 +88,7 @@ export function Rig({ plan, layout, tall, selected, file, area, onEnter, onUp }:
     view.at.lerp(at, ease)
 
     // The picture moves out from under the file panel, and the top of the tower from under the buttons.
-    want.x = universe && wide ? Math.min(406, width * 0.46) / 2 : !universe && tall && layout === 'tower' ? width * 0.22 : 0
+    want.x = universe ? (wide ? Math.min(406, width * 0.46) / 2 : 0) : layout === 'tower' ? towerShift() : 0
     want.y = universe && !wide ? height * 0.2 : !universe && (tall || layout === 'tower') ? -24 : 0
     for (const k of ['tilt', 'far', 'x', 'y'] as const) view[k] += (want[k] - view[k]) * ease
     const drift = selected || calm ? 0 : Math.sin(time.value * 0.11) * 0.13

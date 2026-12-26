@@ -2,7 +2,6 @@ import type { FileChange, Line } from '@starminal/shared'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, type Group, IcosahedronGeometry, type InstancedMesh, Matrix4, Vector3 } from 'three'
-import { baseName } from '../../lib/format'
 import { ballsOf, MAX_BALLS } from './balls'
 import { Flare } from './Flare'
 import { Label } from './Label'
@@ -11,10 +10,10 @@ import { atomAt, GLOW, type Live, useStage } from './stage'
 const BALL = new IcosahedronGeometry(1, 2)
 const PAINT: Record<Line['sign'], string> = { '+': '#2fa8ee', '-': '#ff4d52', ' ': '#8f86a8' }
 
-type Props = { file: FileChange; slot: number; live: Live; glow: string; /** The user is inside this universe. */ inside: boolean; opened: boolean; onOpen?: () => void }
+type Props = { file: FileChange; name: string; slot: number; live: Live; glow: string; /** The user is inside this universe. */ inside: boolean; opened: boolean; onOpen?: () => void }
 
 /** A file as an atom. Blue balls are lines added, red ones are lines removed. */
-export function Atom({ file, slot, live, glow, inside, opened, onOpen }: Props) {
+export function Atom({ file, name, slot, live, glow, inside, opened, onOpen }: Props) {
   const { clock, hover } = useStage()
   const atom = useRef<Group>(null!), core = useRef<InstancedMesh>(null!), label = useRef<Group>(null!)
   const electrons = useRef<(Group | null)[]>([])
@@ -65,7 +64,7 @@ export function Atom({ file, slot, live, glow, inside, opened, onOpen }: Props) 
         )}
       </group>
       <group ref={label}>
-        <Label shown={inside && !opened} late kind="file" title={baseName(file.path)} onClick={onOpen} />
+        <Label shown={inside && !opened} late kind="file" title={name} onClick={onOpen} />
       </group>
     </>
   )

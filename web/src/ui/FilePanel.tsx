@@ -4,6 +4,7 @@ import { gist } from '../lib/format'
 import { useText } from '../lib/i18n'
 import type { Paint } from '../lib/paint'
 import { Code, usePaint } from './Code'
+import { FileList, FileSteps, FileTabs, FileTitle } from './Files'
 import { BigPage } from './kit/BigPage'
 import { Caption } from './kit/Caption'
 import { IconButton } from './kit/IconButton'
@@ -22,6 +23,7 @@ export function FilePanel({ session: s, file, open, onFile, onOpen }: Props) {
   const paint = usePaint()
   // What the user reads over the whole screen stays the same while the session goes on.
   const [big, setBig] = useState<{ says: string } | { path: string } | null>(null)
+  const [listOpen, setListOpen] = useState(false)
   const shown = s.files.find(f => f.path === file) ?? s.files[0]
   const read = big && 'path' in big ? s.files.find(f => f.path === big.path) ?? s.files[0] : undefined
   const close = () => setBig(null)
@@ -46,15 +48,18 @@ export function FilePanel({ session: s, file, open, onFile, onOpen }: Props) {
             <IconButton icon="grow" label={text.file.read} onClick={() => setBig({ path: shown.path })} />
             <IconButton icon="close" label={text.file.close} onClick={() => onOpen(false)} />
           </div>
-          <Patch key={`${shown.path}:${shown.at}`} file={shown} paint={paint} />
-          <FileSteps files={s.files} at={shown} onFile={onFile} />
+          {listOpen
+            ? <FileList files={s.files} at={shown} missing={s.touched.length - s.files.length} onFile={path => { onFile(path); setListOpen(false) }} />
+            : <Patch key={`${shown.path}:${shown.at}`} file={shown} paint={paint} />}
+          <FileSteps files={s.files} at={shown} onFile={onFile} list={{ open: listOpen, onToggle: () => setListOpen(!listOpen) }} />
         </section>
       )}
 
       {read && (
         <BigPage name={read.path} title={<FileTitle file={read} />} close={text.close} onClose={close}
+          top={<FileTabs files={s.files} at={read} onFile={path => setBig({ path })} />}
           foot={<FileSteps files={s.files} at={read} onFile={path => setBig({ path })} />}>
-          <Code key={read.path} file={read} paint={paint} className="text-[15px] wide:text-base" />
+          <Code file={read} paint={paint} className="text-[15px] wide:text-base" />
         </BigPage>
       )}
       {big && 'says' in big && (
@@ -66,33 +71,6 @@ export function FilePanel({ session: s, file, open, onFile, onOpen }: Props) {
       )}
     </div>
   )
-}
-
-function FileTitle({ file }: { file: FileChange }) {
-  return (
-    <h2 className="flex min-w-0 flex-1 items-center gap-2.5 font-mono text-[14px]">
-      <span className="min-w-0 flex-1 truncate text-left [direction:rtl]" title={file.path}><bdi>{file.path}</bdi></span>
-      <span className="whitespace-nowrap"><span className="text-added">+{file.added}</span> <span className="text-removed">−{file.removed}</span></span>
-    </h2>
-  )
-}
-
-/** Goes to the edit before or after this one. */
-function FileSteps({ files, at, onFile }: { files: FileChange[]; at: FileChange; onFile(path: string): void }) {
-  const text = useText()
-  const index = files.indexOf(at)
-  if (files.length < 2) return null
-  return (
-    <nav className="flex items-center justify-between gap-2 border-t border-paper/20 px-1.5 text-[14px] text-mute">
-      <PageButton disabled={index === files.length - 1} onClick={() => onFile(files[index + 1]!.path)}>{text.file.prev}</PageButton>
-      {text.file.nth(files.length - index, files.length)}
-      <PageButton disabled={index === 0} onClick={() => onFile(files[index - 1]!.path)}>{text.file.next}</PageButton>
-    </nav>
-  )
-}
-
-function PageButton(props: { disabled: boolean; onClick(): void; children: string }) {
-  return <button type="button" className="min-h-11 px-2.5 text-paper disabled:cursor-default disabled:opacity-35" {...props} />
 }
 
 /** The first lines of an edit, and the rest when the user asks for it. */
