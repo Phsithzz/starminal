@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { duration, shortTarget } from '../lib/format'
 import { useLang, useText } from '../lib/i18n'
 import { lookOf } from '../lib/look'
+import { nameOf } from '../lib/sessions'
 import { Fact } from './kit/Fact'
 import { Meter } from './kit/Meter'
 import { Segments } from './kit/Segments'
@@ -31,7 +32,7 @@ export function SessionCard({ session: s, now, open, onToggle }: Props) {
           <StatusIcon status={s.status} /><Clock session={s} now={now} />
         </span>
         <span className="block pr-20 font-hero text-2xl leading-tight font-extrabold wrap-anywhere italic text-shadow-comic">
-          {s.name}
+          {nameOf(s)}
           <small className="ml-2 font-sans text-sm font-normal whitespace-nowrap not-italic text-shadow-none text-soft">{text.app[s.app]}</small>
         </span>
         <span className="mt-1 line-clamp-2 pr-20 wrap-anywhere"><Doing session={s} /></span>

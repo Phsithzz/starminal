@@ -12,6 +12,8 @@ export function reduce(state: State, change: Change): State {
   const index = state.sessions.findIndex(s => s.id === change.session)
   const before = index < 0 ? newSession(change) : state.sessions[index]!
   const after = { ...apply(before, change), lastEventAt: Math.max(before.lastEventAt, change.at) }
+  // The first folder is the name. A later one only means that the AI moved.
+  if (!after.name && change.name) after.name = change.name
   if (change.model) after.model = change.model
   if (change.app && change.app !== 'unknown') after.app = change.app
 

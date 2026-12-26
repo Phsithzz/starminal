@@ -6,7 +6,7 @@ import { onBeat } from '../../lib/beat'
 import { shortTarget } from '../../lib/format'
 import { TEXT, type Lang } from '../../lib/i18n'
 import { lookOf } from '../../lib/look'
-import type { LayoutMode } from '../../lib/sessions'
+import { nameOf, type LayoutMode } from '../../lib/sessions'
 import { Atom } from './Atom'
 import { Disc } from './Disc'
 import { Flare } from './Flare'
@@ -128,7 +128,7 @@ export function Universe({ session: s, spot, layout, tall, oneLine, lang, dim, v
       </group>
       <group ref={floor}><Disc colors={['#ffffff', look.glow, look.kind === 1 ? '#a3260c' : look.a]} strength={plate} seed={look.seed} scale={tall ? 2.7 : 4.3} /></group>
       <group ref={label}>
-        <Label shown={view === 'out' && !dim} oneLine={oneLine} kind={layout === 'tower' ? 'side' : 'below'} status={s.status} title={s.name}
+        <Label shown={view === 'out' && !dim} oneLine={oneLine} kind={layout === 'tower' ? 'side' : 'below'} status={s.status} title={nameOf(s)}
           // A phone has no room for notes under the bubbles. The cards below the scene say the same.
           note={tall && layout !== 'tower' ? undefined : doing.trim()} onClick={onPick} />
       </group>

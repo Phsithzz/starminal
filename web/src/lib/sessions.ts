@@ -5,6 +5,8 @@ export type LayoutMode = 'web' | 'rings' | 'tower'
 export const FILTERS: Filter[] = ['all', 'working', 'waiting', 'done']
 export const LAYOUTS: LayoutMode[] = ['web', 'rings', 'tower']
 
+/** Usage can arrive before the folder name does. */
+export const nameOf = (s: Session) => s.name || s.id.slice(0, 8)
 export const groupOf = (status: Status): Exclude<Filter, 'all'> => (status === 'closed' ? 'done' : status)
 export const matches = (filter: Filter, s: Session) => filter === 'all' || groupOf(s.status) === filter
 export const countFor = (filter: Filter, sessions: Session[]) => sessions.filter(s => matches(filter, s)).length

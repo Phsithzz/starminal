@@ -1,7 +1,7 @@
 import type { Session } from '@starminal/shared'
 import { baseName } from '../lib/format'
 import { useText } from '../lib/i18n'
-import { LAYOUTS, type LayoutMode } from '../lib/sessions'
+import { LAYOUTS, nameOf, type LayoutMode } from '../lib/sessions'
 import { Switch } from './kit/Switch'
 
 type Props = {
@@ -14,7 +14,7 @@ export function StageControls({ session, file, layout, sceneFailed, onAll, onSes
   const text = useText()
   const path = [
     { name: text.all, go: onAll },
-    ...(session ? [{ name: session.name, go: onSession }] : []),
+    ...(session ? [{ name: nameOf(session), go: onSession }] : []),
     ...(session && file ? [{ name: baseName(file), go: () => {} }] : []),
   ]
   const hint = sceneFailed ? text.noScene : !session ? text.hint.all : file ? text.hint.file : text.hint.session
