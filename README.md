@@ -42,7 +42,7 @@ Type `/starminal:open` in any Claude Code session. The page opens in your browse
 
 **On the left, one card for each session.** It shows your last prompt, where the session runs, what it is doing right now and for how long. Sessions that need you stand on top with a yellow border, and the browser tab counts them too. The buttons above the cards show only the sessions that work, need you or are done.
 
-**On the right, the same sessions as universes.**
+**On the right, the same sessions as universes.** When one session writes to another, a yellow line connects the two, and each message flies along it. The line fades within 10 minutes after the last one.
 
 ![Going into a session, reading its code on the whole screen, coming back out and changing to the tower.](docs/starminal.gif)
 
@@ -79,7 +79,7 @@ claude plugin update starminal@starminal
 
 ### What it keeps
 
-The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, with their newest edits and last answers, for at most 7 days. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
+The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, with their newest edits and last answers, for at most 7 days. Of a message between two sessions it keeps who wrote to whom and when, not the message. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
 
 ### Remove it
 
@@ -225,6 +225,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | A bubble and what is inside it | `web/src/theme/multiverse/Universe.tsx`, then `Town.tsx`, `Helper.tsx`, `Atom.tsx` |
 | How planets, glass and light are painted | `web/src/theme/multiverse/glsl.ts` |
 | The camera, dragging and zooming | `web/src/theme/multiverse/Rig.tsx` |
+| The line between sessions that write to each other | `web/src/theme/multiverse/Talks.tsx`, and how long it stays in `web/src/lib/talks.ts` |
 | The PASS! burst | `web/src/theme/multiverse/Pows.tsx` |
 | The sample sessions | `shared/src/fake.ts` |
 | How the page connects again after a break | `web/src/source/live.ts` |
