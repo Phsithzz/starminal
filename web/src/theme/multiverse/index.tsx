@@ -11,6 +11,7 @@ import { Pows } from './Pows'
 import { Rig } from './Rig'
 import { Sky } from './Sky'
 import { type Stage, StageContext } from './stage'
+import { Talks } from './Talks'
 import { Universe } from './Universe'
 
 /** Every session is a universe in a glass bubble. Go from all of them, to one, to a file inside it. */
@@ -85,6 +86,7 @@ function Sessions({ sessions, selected, file, layout, filter, lang, onPick, onFi
     <>
       <Core plan={plan} layout={layout} tall={tall} />
       <Links sessions={sessions} plan={plan} layout={layout} isDim={isDim} />
+      <Talks sessions={sessions} plan={plan} layout={layout} isDim={isDim} />
       {sessions.map(s => (
         <Universe key={s.id} session={s} spot={plan.spots.get(s.id)!} layout={layout} tall={tall} oneLine={oneLine} lang={lang} dim={isDim(s)}
           view={!selected ? 'out' : selected === s.id ? 'in' : 'gone'} file={selected === s.id ? file : null}

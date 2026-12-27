@@ -123,6 +123,18 @@ void main(){
   gl_FragColor=vec4(c*op,1.);
 }`
 
+/** Dashes of light between two sessions that write to each other, or the soft glow around them. Each message flies along, `fly` from 0 to 1. */
+export const TALK = /* glsl */ `
+uniform vec3 c;uniform float op,many,run,fly,back,soft;
+void main(){
+  float x=mix(vU.x,1.-vU.x,back),f=fract(vU.x*many-run*mix(1.,-1.,back));
+  float dash=smoothstep(0.,.12,f)*smoothstep(.66,.54,f),d=fly*1.4-x;
+  float comet=step(0.,fly)*smoothstep(-.02,.01,d)*exp(-max(d,0.)*7.);
+  float facing=max(dot(vN,vV),0.);
+  vec3 line=c*dash+vec3(1.,.97,.85)*comet*2.,glow=(c*.16+vec3(1.,.9,.6)*comet*.9)*facing*facing*facing;
+  gl_FragColor=vec4(mix(line,glow,soft)*op,1.);
+}`
+
 export const SPARK_VERTEX = /* glsl */ `
 attribute vec3 k;uniform float t,px;varying float l;
 void main(){
