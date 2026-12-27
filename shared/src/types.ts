@@ -69,6 +69,12 @@ export type Session = {
 
 export type State = { sessions: Session[]; limits: Limit[] }
 
+/**
+ * What became of the wish to see the window of a session. `blinks` means that the system kept it behind the others,
+ * and `tabs` that its app is in front but may show another window or tab.
+ */
+export type Found = 'front' | 'blinks' | 'tabs' | 'lost'
+
 /** One thing that happened. Each AI tool has an adapter that turns its events into these. */
 export type Change = {
   session: string

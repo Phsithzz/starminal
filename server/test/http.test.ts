@@ -4,12 +4,12 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { EMPTY } from '@starminal/shared'
+import { EMPTY, type Found } from '@starminal/shared'
 import { createHub, type Hub } from '../src/hub'
 import { createApp, idOf } from '../src/http'
 
 const TOKEN = 'secret-key'
-let app: Server, hub: Hub, port: number, onQuit: ReturnType<typeof vi.fn<() => void>>
+let app: Server, hub: Hub, port: number, onQuit: ReturnType<typeof vi.fn<() => void>>, goTo: ReturnType<typeof vi.fn<(session: string) => Promise<Found>>>
 
 beforeEach(async () => {
   const root = mkdtempSync(join(tmpdir(), 'starminal-')), webDir = join(root, 'web')
@@ -19,7 +19,8 @@ beforeEach(async () => {
   writeFileSync(join(webDir, 'assets', 'a.js'), 'let a')
   hub = createHub(EMPTY, { holdMs: 0 })
   onQuit = vi.fn<() => void>()
-  app = createServer(createApp({ hub, token: TOKEN, version: '1.2.3', webDir, onQuit }))
+  goTo = vi.fn(async (_: string): Promise<Found> => 'blinks')
+  app = createServer(createApp({ hub, token: TOKEN, version: '1.2.3', webDir, onQuit, goTo }))
   await new Promise<void>(done => app.listen(0, '127.0.0.1', done))
   port = (app.address() as AddressInfo).port
 })
@@ -50,6 +51,8 @@ describe('who may talk to the server', () => {
     expect((await post(JSON.stringify([change({ type: 'prompt', text: 'x' })]), headers)).status).toBe(status)
     expect((await call('/api/stream', { headers })).status).toBe(status)
     expect((await call('/api/quit', { method: 'POST', headers })).status).toBe(status)
+    expect((await call('/api/goto', { method: 'POST', headers, body: '{"session":"a"}' })).status).toBe(status)
+    expect(goTo).not.toHaveBeenCalled()
     expect(hub.state().sessions).toEqual([])
     expect(onQuit).not.toHaveBeenCalled()
   })
@@ -93,6 +96,9 @@ describe('the stream', () => {
     const stream = await open()
     expect(stream.res.headers.get('content-type')).toBe('text/event-stream')
     expect(await stream.until('\n\n')).toMatch(/^event: state\ndata: \{"sessions":\[\{"id":"a".*"title":"first"/)
+    // The page shows its button only for these.
+    expect(await stream.until('event: reach')).toBeTruthy()
+    expect(await stream.until('desktop')).toContain('event: reach\ndata: ["vscode","terminal","desktop","unknown"]')
     await post(JSON.stringify([change({ type: 'prompt', text: 'บรรทัด\nสอง' })]))
     expect(await stream.until('สอง')).toMatch(/event: change\ndata: \{.*"text":"บรรทัด\\nสอง"/)
     stream.stop()
@@ -142,5 +148,26 @@ describe('the rest', () => {
   test('other methods are refused', async () => {
     expect((await call('/', { method: 'POST' })).status).toBe(405)
     expect((await call('/api/changes', { headers: key })).status).toBe(405)
+  })
+})
+
+describe('going to a session', () => {
+  const go = (body: string) => call('/api/goto', { method: 'POST', headers: key, body })
+  const settled = () => new Promise(done => setTimeout(done, 20))
+
+  test('works for a session that is open, and tells what became of it', async () => {
+    await post(JSON.stringify([change({ type: 'prompt', text: 'x' })]))
+    await settled()
+    const answer = await go('{"session":"a"}')
+    expect([answer.status, JSON.parse(answer.text)]).toEqual([200, { found: 'blinks' }])
+    expect(goTo.mock.calls).toEqual([['a']])
+  })
+
+  test('nothing happens for a session that is closed or unknown, or a request that makes no sense', async () => {
+    await post(JSON.stringify([change({ type: 'prompt', text: 'x' }), { ...change({ type: 'end' }), at: Date.now() + 1 }]))
+    await settled()
+    for (const [body, status] of [['{"session":"a"}', 404], ['{"session":"b"}', 404], ['{"session":7}', 404], ['null', 404], ['{', 400]] as const) expect((await go(body)).status).toBe(status)
+    expect((await call('/api/goto', { headers: key })).status).toBe(405)
+    expect(goTo).not.toHaveBeenCalled()
   })
 })

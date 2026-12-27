@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
-import { readChange } from '@starminal/shared'
+import { readChange, type App, type Found } from '@starminal/shared'
 import type { Hub } from './hub'
 
 const MAX_BODY = 1024 * 1024
@@ -19,9 +19,15 @@ export const POLICY = [
   "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ')
 
-type Options = { hub: Hub; token: string; version: string; webDir?: string; onQuit(): void }
+type Options = {
+  hub: Hub; token: string; version: string; webDir?: string; onQuit(): void
+  /** Brings the window of a session to the front. Missing where nobody has built that yet. */
+  goTo?(session: string): Promise<Found>
+}
 
-export function createApp({ hub, token, version, webDir, onQuit }: Options): RequestListener {
+export function createApp({ hub, token, version, webDir, onQuit, goTo }: Options): RequestListener {
+  // VS Code opens a link by itself, on every system.
+  const reach: App[] = goTo ? ['vscode', 'terminal', 'desktop', 'unknown'] : ['vscode']
   const files = webDir ? listFiles(webDir) : new Map<string, string>()
 
   return (req, res) => {
@@ -33,9 +39,10 @@ export function createApp({ hub, token, version, webDir, onQuit }: Options): Req
     if (path.startsWith('/api/') && !hasKey(req, token)) return end(res, 401)
     const route = `${req.method} ${path}`
     if (route === 'POST /api/changes') return void takeChanges(req, res, hub)
-    if (route === 'GET /api/stream') return stream(res, hub)
+    if (route === 'GET /api/stream') return stream(res, hub, reach)
+    if (route === 'POST /api/goto' && goTo) return void takeWish(req, res, hub, goTo)
     if (route === 'POST /api/quit') return void res.on('finish', onQuit).writeHead(204).end()
-    if (['/api/changes', '/api/stream', '/api/quit'].includes(path)) return end(res, 405)
+    if (['/api/changes', '/api/stream', '/api/quit', '/api/goto'].includes(path)) return end(res, 405)
     if (path.startsWith('/api/')) return end(res, 404)
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405)
     sendFile(res, files.get(path === '/' ? '/index.html' : path), path)
@@ -63,16 +70,22 @@ const hasKey = (req: IncomingMessage, token: string) => timingSafeEqual(digest(r
 const end = (res: ServerResponse, status: number) => { res.writeHead(status).end() }
 const json = (res: ServerResponse, value: unknown) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(value)) }
 
-async function takeChanges(req: IncomingMessage, res: ServerResponse, hub: Hub) {
+/** Gives the text of a request, or null when it is too long. */
+async function readBody(req: IncomingMessage): Promise<string | null> {
   const parts: Buffer[] = []
   let size = 0
+  for await (const part of req) {
+    size += part.length
+    if (size <= MAX_BODY) parts.push(part)
+  }
+  return size > MAX_BODY ? null : Buffer.concat(parts).toString('utf8')
+}
+
+async function takeChanges(req: IncomingMessage, res: ServerResponse, hub: Hub) {
   try {
-    for await (const part of req) {
-      size += part.length
-      if (size <= MAX_BODY) parts.push(part)
-    }
-    if (size > MAX_BODY) return end(res, 413)
-    const list: unknown = JSON.parse(Buffer.concat(parts).toString('utf8'))
+    const body = await readBody(req)
+    if (body === null) return end(res, 413)
+    const list: unknown = JSON.parse(body)
     if (!Array.isArray(list)) return end(res, 400)
     const now = Date.now()
     hub.push(list.flatMap(value => readChange(value, now) ?? []))
@@ -82,7 +95,19 @@ async function takeChanges(req: IncomingMessage, res: ServerResponse, hub: Hub) 
   }
 }
 
-function stream(res: ServerResponse, hub: Hub) {
+/** The page only names a session. Which program that is, the server finds out by itself. */
+async function takeWish(req: IncomingMessage, res: ServerResponse, hub: Hub, goTo: NonNullable<Options['goTo']>) {
+  try {
+    const wish = JSON.parse(await readBody(req) ?? '') as { session?: unknown } | null
+    const session = hub.state().sessions.find(s => s.id === wish?.session && s.status !== 'closed')
+    if (!session) return end(res, 404)
+    json(res, { found: await goTo(session.id) })
+  } catch {
+    if (!res.headersSent) end(res, 400)
+  }
+}
+
+function stream(res: ServerResponse, hub: Hub, reach: App[]) {
   const send = (event: string, data: unknown) => {
     // A page that stopped reading would fill the memory. It connects again and gets everything.
     if (res.writableLength > MAX_UNSENT) return void res.destroy()
@@ -90,6 +115,7 @@ function stream(res: ServerResponse, hub: Hub) {
   }
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
   send('state', hub.state())
+  send('reach', reach)
   const stop = hub.watch(change => send('change', change))
   const ping = setInterval(() => res.write(': ping\n\n'), PING_EVERY)
   res.on('close', () => { stop(); clearInterval(ping) })
