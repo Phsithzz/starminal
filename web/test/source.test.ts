@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { EMPTY } from '@starminal/shared'
 import type { Change, State } from '@starminal/shared'
 import type { Link } from '../src/lib/link'
+import type { Reach } from '../src/lib/reach'
 import { liveSource } from '../src/source/live'
 import { pickSource } from '../src/source/pick'
 import { readEvents } from '../src/source/sse'
@@ -43,7 +44,7 @@ describe('the live source', () => {
       return new Response(new ReadableStream({ start(c) { answer.forEach(p => c.enqueue(p)); c.close() } }))
     })
     const stop = liveSource({ key: 'k', fetch: fetcher as unknown as typeof fetch, wait: async ms => { waits.push(ms) } })({
-      load: s => log.push(['load', s.limits.length]), change: c => log.push(['change', c.type]), setLink: (l: Link) => log.push(l),
+      load: s => log.push(['load', s.limits.length]), change: c => log.push(['change', c.type]), setLink: (l: Link) => log.push(l), setReach: r => log.push(['reach', r.apps]),
     })
     return { log, waits, keys, fetcher, stop }
   }
@@ -56,11 +57,23 @@ describe('the live source', () => {
     expect(keys[0]).toBe('Bearer k')
   })
 
+  test('learns which apps can be reached, and asks the server with the key to go to a session', async () => {
+    const asked: unknown[] = [], answers = [new Response(new Blob([event('reach', ['terminal'])])), Response.json({ found: 'tabs' }), new Response(null, { status: 404 })]
+    let reach: Reach | undefined
+    const fetcher = (async (url: string, init: RequestInit) => { asked.push([url, init.method, new Headers(init.headers).get('authorization'), init.body]); return answers.shift() ?? Promise.reject(new Error('no server')) }) as typeof fetch
+    liveSource({ key: 'k', fetch: fetcher, wait: () => new Promise(() => {}) })({ load: () => {}, setLink: () => {}, change: () => {}, setReach: r => { reach = r } })
+    await settled()
+    expect(reach?.apps).toEqual(['terminal'])
+    expect(await reach!.go('a')).toBe('tabs')
+    expect(asked[1]).toEqual(['/api/goto', 'POST', 'Bearer k', '{"session":"a"}'])
+    expect([await reach!.go('a'), await reach!.go('a')]).toEqual(['lost', 'lost'])
+  })
+
   test('letters that are cut in the middle come out whole', async () => {
     const bytes = event('change', CHANGE), cut = bytes.indexOf(0xe0) + 1, texts: string[] = []
     const stream = new Response(new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, cut)); c.enqueue(bytes.slice(cut)); c.close() } }))
     let calls = 0
-    liveSource({ key: 'k', wait: () => new Promise(() => {}), fetch: (async () => { calls++; return stream }) as typeof fetch })({ load: () => {}, setLink: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
+    liveSource({ key: 'k', wait: () => new Promise(() => {}), fetch: (async () => { calls++; return stream }) as typeof fetch })({ load: () => {}, setLink: () => {}, setReach: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
     await settled()
     expect(calls).toBe(1)
     expect(texts).toEqual(['ทดสอบ'])

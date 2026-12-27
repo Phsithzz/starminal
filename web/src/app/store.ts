@@ -6,11 +6,14 @@ import type { Lang } from '../lib/i18n'
 import { readSaved, save } from '../lib/saved'
 import { LAYOUTS, type Filter, type LayoutMode } from '../lib/sessions'
 import type { Link } from '../lib/link'
+import type { Reach } from '../lib/reach'
 import { beatOf } from './beats'
 
 type AppState = {
   data: State
   link: Link
+  /** Missing until a server says so. The demo never has one. */
+  reach: Reach | null
   selected: string | null
   file: string | null
   /** Whether the code panel is open. */
@@ -25,6 +28,7 @@ type AppState = {
   change(change: Change): void
   prune(now: number): void
   setLink(link: Link): void
+  setReach(reach: Reach): void
   pick(id: string | null): void
   openFile(path: string | null): void
   showCode(code: boolean): void
@@ -38,6 +42,7 @@ type AppState = {
 export const createApp = () => create<AppState>()((set, get) => ({
   data: EMPTY,
   link: 'connecting',
+  reach: null,
   selected: null,
   file: null,
   code: true,
@@ -59,6 +64,7 @@ export const createApp = () => create<AppState>()((set, get) => ({
     if (data !== get().data) set(s => settle(s, data))
   },
   setLink: link => set({ link }),
+  setReach: reach => set({ reach }),
   pick: selected => set(s => ({ selected, file: null, alert: s.alert === selected ? null : s.alert })),
   openFile: file => set(file ? { file, code: true } : { file }),
   showCode: code => set({ code, file: null }),

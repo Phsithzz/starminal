@@ -1,3 +1,4 @@
+import type { Found } from '@starminal/shared'
 import { readEvents } from './sse'
 import type { Receiver, Source } from './types'
 
@@ -11,13 +12,22 @@ export const liveSource = ({ key, fetch: ask = (...a) => fetch(...a), wait = ms 
   const { signal } = stop
   to.setLink('connecting')
 
+  async function go(session: string): Promise<Found> {
+    try {
+      const res = await ask('/api/goto', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ session }), signal })
+      return res.ok ? (await res.json()).found : 'lost'
+    } catch {
+      return 'lost'
+    }
+  }
+
   async function follow() {
     for (let failed = 0; !signal.aborted; failed++) {
       try {
         const res = await ask('/api/stream', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store', signal })
         if (res.status === 401 || res.status === 403) return to.setLink('locked')
         if (!res.ok) throw new Error(`status ${res.status}`)
-        await readAll(res, to, () => { failed = 0 })
+        await readAll(res, to, go, () => { failed = 0 })
         // The stream only ends when the server stops.
       } catch { /* told below */ }
       if (signal.aborted) return
@@ -29,9 +39,10 @@ export const liveSource = ({ key, fetch: ask = (...a) => fetch(...a), wait = ms 
   return () => stop.abort()
 }
 
-async function readAll(res: Response, to: Receiver, onLive: () => void) {
+async function readAll(res: Response, to: Receiver, go: (session: string) => Promise<Found>, onLive: () => void) {
   const read = readEvents((name, data) => {
     if (name === 'change') return to.change(JSON.parse(data))
+    if (name === 'reach') return to.setReach({ apps: JSON.parse(data), go })
     if (name !== 'state') return
     to.load(JSON.parse(data))
     to.setLink('live')
