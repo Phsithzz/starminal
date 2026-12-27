@@ -46,7 +46,7 @@ export function App() {
           </section>
           <aside aria-label={text.label.sessions} className="thin-scroll border-black bg-page wide:overflow-y-auto wide:border-r-3">
             <FilterBar sessions={sessions} value={app.filter} onChange={app.setFilter} />
-            <SessionList sessions={sessions} link={app.link} now={now} filter={app.filter} selected={app.selected} onPick={app.pick} />
+            <SessionList sessions={sessions} link={app.link} reach={app.reach} now={now} filter={app.filter} selected={app.selected} onPick={app.pick} />
           </aside>
         </main>
         {alert && <Toast session={alert} onOpen={() => app.pick(alert.id)} onClose={app.dismiss} />}

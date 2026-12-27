@@ -3,16 +3,18 @@ import type { CSSProperties } from 'react'
 import { duration, gist, shortTarget } from '../lib/format'
 import { useLang, useText } from '../lib/i18n'
 import { lookOf } from '../lib/look'
+import { canGo, type Reach } from '../lib/reach'
 import { nameOf } from '../lib/sessions'
 import { Fact } from './kit/Fact'
 import { Meter } from './kit/Meter'
 import { Segments } from './kit/Segments'
+import { GoTo } from './GoTo'
 import { StatusIcon } from './StatusIcon'
 
-type Props = { session: Session; now: number; open: boolean; onToggle(): void }
+type Props = { session: Session; reach?: Reach | null; now: number; open: boolean; onToggle(): void }
 
 /** One session as a comic panel. See every case at /#cards. */
-export function SessionCard({ session: s, now, open, onToggle }: Props) {
+export function SessionCard({ session: s, reach = null, now, open, onToggle }: Props) {
   const text = useText()
   const look = lookOf(s.id)
   const planDone = s.plan?.filter(p => p.state === 'done').length ?? 0
@@ -43,6 +45,7 @@ export function SessionCard({ session: s, now, open, onToggle }: Props) {
         )}
       </button>
 
+      {reach && canGo(s, reach) && (open || s.status === 'waiting') && <GoTo session={s} go={reach.go} />}
       {open && <Details session={s} />}
     </article>
   )

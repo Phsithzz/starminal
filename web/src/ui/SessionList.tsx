@@ -2,13 +2,14 @@ import type { Session } from '@starminal/shared'
 import { useEffect, useRef } from 'react'
 import { useText } from '../lib/i18n'
 import type { Link } from '../lib/link'
+import type { Reach } from '../lib/reach'
 import { matches, sortForList, type Filter } from '../lib/sessions'
 import { Caption } from './kit/Caption'
 import { SessionCard } from './SessionCard'
 
-type Props = { sessions: Session[]; link: Link; now: number; filter: Filter; selected: string | null; onPick(id: string | null): void }
+type Props = { sessions: Session[]; link: Link; reach: Reach | null; now: number; filter: Filter; selected: string | null; onPick(id: string | null): void }
 
-export function SessionList({ sessions, link, now, filter, selected, onPick }: Props) {
+export function SessionList({ sessions, link, reach, now, filter, selected, onPick }: Props) {
   const text = useText()
   const open = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -26,7 +27,7 @@ export function SessionList({ sessions, link, now, filter, selected, onPick }: P
     <ul className="grid gap-2.5 p-3">
       {shown.map(s => (
         <li key={s.id} ref={s.id === selected ? open : null} className="min-w-0 scroll-mt-19">
-          <SessionCard session={s} now={now} open={s.id === selected} onToggle={() => onPick(s.id === selected ? null : s.id)} />
+          <SessionCard session={s} reach={reach} now={now} open={s.id === selected} onToggle={() => onPick(s.id === selected ? null : s.id)} />
         </li>
       ))}
     </ul>

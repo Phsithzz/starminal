@@ -54,6 +54,12 @@
     "working": "Working"
   },
   "finished": "Finished",
+  "goTo": {
+    "blinks": "Windows kept it behind. Look for the flashing icon in the taskbar.",
+    "button": "Go to this session",
+    "lost": "Could not find its window.",
+    "tabs": "Its app is in front. Pick the right window or tab there."
+  },
   "hint": {
     "all": "Click a bubble to go in, drag to turn",
     "file": "Blue is lines added, red is lines removed",

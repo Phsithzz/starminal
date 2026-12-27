@@ -2,6 +2,7 @@ import type { Session } from '@starminal/shared'
 import { fakeState } from '@starminal/shared'
 import { useState } from 'react'
 import { LangProvider } from '../lib/i18n'
+import type { Reach } from '../lib/reach'
 import { Switch } from '../ui/kit/Switch'
 import { SessionCard } from '../ui/SessionCard'
 import { useApp } from './store'
@@ -32,9 +33,12 @@ export function CardGallery() {
   )
 }
 
+/** Here the button finds nothing, so its message can be seen too. */
+const REACH: Reach = { apps: ['terminal', 'vscode', 'desktop', 'unknown'], go: async () => 'blinks' }
+
 function Openable({ session, now, startOpen }: { session: Session; now: number; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen)
-  return <SessionCard session={session} now={now} open={open} onToggle={() => setOpen(!open)} />
+  return <SessionCard session={session} reach={REACH} now={now} open={open} onToggle={() => setOpen(!open)} />
 }
 
 function cardCases(now: number): [string, Session, boolean][] {

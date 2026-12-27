@@ -6,7 +6,8 @@ import type { ChangeBody } from '@starminal/shared'
 import { openHome, type Home } from '../../server/src/home'
 import { serve, type Running } from '../../server/src/serve'
 
-type Live = { url: string; home: Home; start(): Promise<Running>; send(session: string, ...bodies: ChangeBody[]): Promise<void> }
+/** `programs` is what Claude Code would list, and `wished` the programs whose window somebody asked for. */
+type Live = { url: string; home: Home; programs: { sessionId: string; pid: number }[]; wished: number[]; start(): Promise<Running>; send(session: string, ...bodies: ChangeBody[]): Promise<void> }
 
 /** The real server with the built page, on its own port and in its own folder. */
 const test = base.extend<{ live: Live; page: Page }>({
@@ -15,9 +16,9 @@ const test = base.extend<{ live: Live; page: Page }>({
     let running: Running | null = null
     const url = `http://127.0.0.1:${port}`
     const live: Live = {
-      url, home,
+      url, home, programs: [], wished: [],
       async start() {
-        running = await serve({ home, port, version: '1.0.0', webDir: resolve(import.meta.dirname, '../dist') })
+        running = await serve({ home, port, version: '1.0.0', webDir: resolve(import.meta.dirname, '../dist'), list: async () => live.programs, front: async pid => { live.wished.push(pid); return pid === 22 ? 'front' : 'blinks' } })
         expect(running?.port).toBe(port)
         return running!
       },
@@ -61,6 +62,30 @@ test('real sessions show up, change and close while the page is open', async ({ 
 
   await live.send('dorm-finder', { type: 'end' })
   await expect(page).toHaveTitle('Starminal')
+})
+
+test('a button leads to the window of exactly this session', async ({ page, live }) => {
+  live.programs = [{ sessionId: 'food-finder', pid: 11 }, { sessionId: 'dorm-finder', pid: 22 }]
+  for (const id of ['food-finder', 'dorm-finder', 'old-one']) await live.send(id, { type: 'prompt', text: 'x' })
+  await live.send('old-one', { type: 'end' })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  const card = (name: string) => cards(page).filter({ hasText: name }), go = (name: string) => card(name).getByRole('button', { name: 'Go to this session' })
+  await expect(cards(page)).toHaveCount(3)
+  await expect(page.getByRole('button', { name: 'Go to this session' })).toHaveCount(0)
+
+  // A session that waits needs its window now, so its button is there without opening the card.
+  await live.send('dorm-finder', { type: 'waiting' })
+  await go('dorm-finder').click()
+  await expect.poll(() => live.wished).toEqual([22])
+  await expect(card('dorm-finder').getByRole('status')).toHaveCount(0)
+
+  await card('food-finder').getByRole('button').first().click()
+  await go('food-finder').click()
+  await expect(card('food-finder').getByRole('status')).toContainText('flashing icon in the taskbar')
+  expect(live.wished).toEqual([22, 11])
+
+  await card('old-one').getByRole('button').first().click()
+  await expect(card('old-one').getByRole('button')).toHaveCount(1)
 })
 
 test('the key leaves the address, and a reload still works', async ({ page, live }) => {
