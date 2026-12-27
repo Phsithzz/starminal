@@ -11,7 +11,7 @@ describe('changes from another program', () => {
     null, 'text', 5, [], {}, { ...base }, { at: NOW, type: 'end' }, { ...base, session: '', type: 'end' }, { ...base, session: 'x'.repeat(201), type: 'end' },
     { ...base, type: 'nothing' }, { ...base, type: 'toString' }, { session: 'a', at: 'now', type: 'end' }, { ...base, type: 'step' },
     { ...base, type: 'step', step: { kind: 'fly', target: 'a' } }, { ...base, type: 'seen', status: 'closed' }, { ...base, type: 'plan', items: 'a' },
-    { ...base, type: 'agentStart', agent: {} }, { ...base, type: 'ask', ask: { kind: 'question' } },
+    { ...base, type: 'agentStart', agent: {} }, { ...base, type: 'ask', ask: { kind: 'question' } }, { ...base, type: 'message' },
   ])('%j is refused', value => expect(read(value)).toBeNull())
 
   test('everything Claude Code really sends passes unchanged', () => {
@@ -27,6 +27,10 @@ describe('changes from another program', () => {
     const file = { path: 'a.ts', added: 1, removed: 0, at: NOW, patch: [{ sign: '+', text: 'x' }] }
     expect(read({ ...base, type: 'file', file })).toEqual({ ...base, type: 'file', file })
     expect(read({ ...base, type: 'file' })).toBeNull()
+  })
+
+  test('a message needs a sender', () => {
+    expect(read({ ...base, address: 'cc-1', type: 'message', from: 'cc-2', text: 'x' })).toEqual({ ...base, address: 'cc-1', type: 'message', from: 'cc-2' })
   })
 
   test('unknown fields are dropped', () => {

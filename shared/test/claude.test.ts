@@ -187,6 +187,30 @@ describe('a forked session', () => {
   })
 })
 
+describe('a message from another session', () => {
+  const from = (address: string, text = 'The column is tenant_id now.') => `<cross-session-message from="uds:${address}" from-name="api" from-mode="prompting">\n${text}\n</cross-session-message>`
+
+  test.each([['Windows', '\\\\.\\pipe\\LOCAL\\cc-msg-1f'], ['macOS and Linux', '/tmp/cc-socks-501/cc-msg-1f']])('says who wrote, but never what, on %s', (_, address) => {
+    const changes = hook('UserPromptSubmit', { prompt: from(address) })
+    expect(changes).toMatchObject([{ type: 'prompt', text: '' }, { type: 'message', from: 'cc-msg-1f' }])
+    expect(JSON.stringify(changes)).not.toContain('tenant_id')
+    // The sender tells the same address with everything it does.
+    expect(hook('Stop', { _client: { entrypoint: 'cli', address } })[0]).toMatchObject({ address: 'cc-msg-1f' })
+  })
+
+  test('two that arrive together both count', () => {
+    expect(hook('UserPromptSubmit', { prompt: from('/a/x') + '\n' + from('/a/y') }).filter(c => c.type === 'message')).toMatchObject([{ from: 'x' }, { from: 'y' }])
+  })
+
+  test('is not what the user pasted into a question', () => {
+    expect(hook('UserPromptSubmit', { prompt: 'What is this? ' + from('/a/x') })).toMatchObject([{ type: 'prompt', text: 'What is this?' }])
+  })
+
+  test('nothing is told about the address where there is none', () => {
+    expect(hook('Stop', { _client: { entrypoint: 'cli' } })[0]).not.toHaveProperty('address')
+  })
+})
+
 test('an interrupted turn is idle, a failed one says why', () => {
   expect(hook('Interrupt', { reason: 'stop' })).toMatchObject([{ type: 'idle' }])
   expect(hook('StopFailure', { error: 'rate_limit', error_details: 'Too many requests' })).toMatchObject([{ type: 'says', text: 'Too many requests' }, { type: 'turnEnd' }])

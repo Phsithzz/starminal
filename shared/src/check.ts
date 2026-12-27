@@ -22,6 +22,7 @@ export function readChange(value: unknown, now: number): Change | null {
     ...(typeof raw.name === 'string' && { name: cut(raw.name, MAX_ID) }),
     ...(isOneOf(raw.app, ['terminal', 'vscode', 'desktop', 'headless', 'unknown']) && { app: raw.app }),
     ...(typeof raw.model === 'string' && { model: cut(raw.model, MAX_ID) }),
+    ...(isId(raw.address) && { address: raw.address }),
     ...body,
   }
 }
@@ -34,6 +35,8 @@ function readBody(raw: Raw): ChangeBody | null {
       return { type: 'start', ...(isId(raw.parentId) && { parentId: raw.parentId }) }
     case 'prompt': case 'says':
       return typeof raw.text === 'string' ? { type: raw.type, text: cut(raw.text, raw.type === 'says' ? MAX_SAYS : MAX_TEXT) } : null
+    case 'message':
+      return isId(raw.from) ? { type: 'message', from: raw.from } : null
     case 'step': {
       const step = readStep(raw.step)
       return step && { type: 'step', step, ...agentOf(raw) }

@@ -1,4 +1,4 @@
-import type { Change, FileChange, PlanItem, Session, State, Status } from './types'
+import type { Change, FileChange, Heard, PlanItem, Session, State, Status } from './types'
 
 export const MAX_FILES = 20
 const MINUTE = 60_000
@@ -22,6 +22,8 @@ export function reduce(state: State, change: Change): State {
   if (!after.name && change.name) after.name = change.name
   if (change.model) after.model = change.model
   if (change.app && change.app !== 'unknown') after.app = change.app
+  if (change.address) after.address = change.address
+  if (change.type === 'message') after.heard = hear(state.sessions, after, change)
 
   return {
     sessions: index < 0 ? [...state.sessions, after] : state.sessions.with(index, after),
@@ -77,6 +79,8 @@ function apply(s: Session, c: Change): Session {
       return s.status === 'closed' ? { ...s } : { ...to(s, 'done', c.at), agents: [] }
     case 'says':
       return { ...s, says: c.text }
+    case 'message':
+      return { ...s }
     case 'turnEnd':
       return s.agents.length ? { ...s } : to(s, 'done', c.at)
     case 'plan':
@@ -120,6 +124,12 @@ function addFile(s: Session, file: FileChange): Session {
     added: s.added + file.added,
     removed: s.removed + file.removed,
   }
+}
+
+/** After /clear a new session has the address of the old one, so the one that did something last is meant. */
+function hear(sessions: Session[], me: Session, { from, at }: { from: string; at: number }): Heard[] | undefined {
+  const sender = sessions.filter(s => s.address === from && s.id !== me.id).sort((a, b) => b.lastEventAt - a.lastEventAt)[0]
+  return sender ? [{ from: sender.id, at }, ...(me.heard ?? []).filter(h => h.from !== sender.id)] : me.heard
 }
 
 function setItem(plan: PlanItem[], c: { id: string; text?: string; state: PlanItem['state'] }): PlanItem[] {

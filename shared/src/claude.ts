@@ -22,6 +22,7 @@ export function fromClaude(raw: Raw, at: number): Change[] {
     ...(root && { name: slashes(root).split('/').filter(Boolean).at(-1) ?? '' }),
     ...(raw._client && { app: APPS[raw._client.entrypoint] ?? 'unknown' }),
     ...(typeof raw.model === 'string' && { model: raw.model }),
+    ...(typeof raw._client?.address === 'string' && { address: addressOf(raw._client.address) }),
   }
   return bodies(raw, root, at).map(body => ({ ...about, ...body }))
 }
@@ -35,7 +36,7 @@ function bodies(raw: Raw, root: string, at: number): ChangeBody[] {
     case 'SessionStart':
       return [{ type: 'start', ...(raw._parent && { parentId: String(raw._parent) }) }]
     case 'UserPromptSubmit':
-      return [...(raw._parent ? [{ type: 'start', parentId: String(raw._parent) } as const] : []), { type: 'prompt', text: userWords(String(raw.prompt ?? '')) }]
+      return [...(raw._parent ? [{ type: 'start', parentId: String(raw._parent) } as const] : []), { type: 'prompt', text: userWords(String(raw.prompt ?? '')) }, ...messages(String(raw.prompt ?? ''))]
     case 'PreToolUse':
       if (tool === 'AskUserQuestion') return []
       return planOf(tool, input) ?? [{ type: 'step', step: stepOf(tool, input, root), ...agent }]
@@ -79,13 +80,22 @@ function bodies(raw: Raw, root: string, at: number): ChangeBody[] {
 
 /* ---------- words ---------- */
 
-const SYSTEM_BLOCK = /<(browser_instruction|system-reminder|task-notification|ide_\w+|local-command-\w+|command-(?:name|message))\b[^>]*>[\s\S]*?<\/\1>/g
+const SYSTEM_BLOCK = /<(cross-session-message|browser_instruction|system-reminder|task-notification|ide_\w+|local-command-\w+|command-(?:name|message))\b[^>]*>[\s\S]*?<\/\1>/g
 
 /** The prompt without the text that apps add around it. Empty when the user typed nothing. */
 export function userWords(prompt: string): string {
   // Opening the page is not a task, so the card keeps the title it had.
   if (/^(\[SYSTEM NOTIFICATION|\/starminal:)/.test(prompt)) return ''
   return clip(prompt.replace(SYSTEM_BLOCK, ' ').replace(/<\/?pasted_content\b[^>]*>/g, ' '))
+}
+
+/** The file name of a socket or a pipe. The folder before it says nothing more, and may hold the name of the user. */
+const addressOf = (path: string) => path.split(/[\\/:]/).at(-1)!
+
+/** Messages from other sessions arrive as a prompt of their own. Anywhere else such a text is only a quote. */
+function messages(prompt: string): ChangeBody[] {
+  if (!prompt.startsWith('<cross-session-message ')) return []
+  return [...prompt.matchAll(/^<cross-session-message\b[^>\n]*? from="([^"\n]+)"/gm)].map(([, from]) => ({ type: 'message', from: addressOf(from!) }))
 }
 
 const clip = (text: string, max = MAX_TEXT) => {

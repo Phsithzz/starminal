@@ -18,6 +18,13 @@ describe('without a server', () => {
     expect(await look(port + 1, home)).toBe('free')
   })
 
+  test('a message between two sessions connects them', async () => {
+    const at = (address: string) => ({ CLAUDE_CODE_MESSAGING_SOCKET: `\\\\.\\pipe\\LOCAL\\${address}` })
+    await send(prompt('a'), at('cc-a'))
+    await send(prompt('b', '<cross-session-message from="uds:\\\\.\\pipe\\LOCAL\\cc-a" from-name="x">\nping\n</cross-session-message>'), at('cc-b'))
+    await expect.poll(async () => (await state()).sessions.find(s => s.id === 'b')).toMatchObject({ title: '', address: 'cc-b', heard: [{ from: 'a' }] })
+  })
+
   test('the end of a session does not start it', async () => {
     expect(await send({ hook_event_name: 'SessionEnd' })).toMatchObject({ code: 0, output: '' })
     expect(await look(port, home)).toBe('free')

@@ -236,3 +236,28 @@ test('the old state is never changed', () => {
   play([edited('a.ts', 9), { type: 'planAdvance' }, { type: 'agentStart', agent: { id: 'z', type: 'q' } }, { type: 'end' }], before)
   expect(before).toEqual(copy)
 })
+
+describe('sessions that write to each other', () => {
+  const at = (session: string, at: number, body: ChangeBody, address = 'to-' + session) => ({ session, at, name: session, address, ...body })
+  const open = (...ids: string[]) => ids.reduce((s, id, i) => reduce(s, at(id, i + 1, { type: 'start' })), EMPTY)
+  const get = (s: State, id: string) => s.sessions.find(x => x.id === id)!
+
+  test('the one that got a message knows from whom, and the newest counts', () => {
+    let s = reduce(open('a', 'b', 'c'), at('b', 100, { type: 'message', from: 'to-a' }))
+    s = reduce(s, at('b', 200, { type: 'message', from: 'to-c' }))
+    s = reduce(s, at('b', 300, { type: 'message', from: 'to-a' }))
+    expect(get(s, 'b')).toMatchObject({ heard: [{ from: 'a', at: 300 }, { from: 'c', at: 200 }], lastEventAt: 300 })
+    expect(get(s, 'a').heard).toBeUndefined()
+  })
+
+  test('a message from somewhere unknown, or from itself, leaves no trace', () => {
+    for (const from of ['to-z', 'to-b']) expect(get(reduce(open('a', 'b'), at('b', 100, { type: 'message', from })), 'b').heard).toBeUndefined()
+  })
+
+  test('after /clear the address belongs to the new session', () => {
+    let s = reduce(open('a', 'b'), at('a', 50, { type: 'end' }))
+    s = reduce(s, at('a2', 60, { type: 'start' }, 'to-a'))
+    s = reduce(s, at('b', 100, { type: 'message', from: 'to-a' }))
+    expect(get(s, 'b').heard).toEqual([{ from: 'a2', at: 100 }])
+  })
+})

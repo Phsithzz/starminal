@@ -63,10 +63,15 @@ export type Session = {
   costUsd?: number
   model?: string
   parentId?: string
+  /** Where other sessions send what they write to this one. */
+  address?: string
+  /** Who wrote to this session and when, the newest first and each once. What they wrote is not kept. */
+  heard?: Heard[]
   /** Only its name and status are known: it was open before it could send anything itself. */
   seenOnly?: true
 }
 
+export type Heard = { from: string; at: number }
 export type State = { sessions: Session[]; limits: Limit[] }
 
 /**
@@ -82,6 +87,7 @@ export type Change = {
   name?: string
   app?: App
   model?: string
+  address?: string
 } & ChangeBody
 
 export type ChangeBody =
@@ -96,6 +102,8 @@ export type ChangeBody =
   | { type: 'working' }
   | { type: 'idle' }
   | { type: 'says'; text: string }
+  /** Another session wrote to this one. `from` is the address of that session. */
+  | { type: 'message'; from: string }
   | { type: 'turnEnd' }
   | { type: 'plan'; items: PlanItem[] }
   | { type: 'planItem'; id: string; text?: string; state: PlanItem['state'] }
