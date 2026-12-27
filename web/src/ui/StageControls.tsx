@@ -24,7 +24,7 @@ export function StageControls({ session, file, layout, sceneFailed, onAll, onSes
     : file ? text.hint.file : text.hint.session
   return (
     <>
-      <nav aria-label={text.label.path} className={`absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] flex-wrap gap-0.5 wide:top-4 wide:left-4.5 ${session ? 'flex' : 'hidden wide:flex'}`}>
+      <nav aria-label={text.label.path} className={`absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] flex-wrap gap-0.5 wide:top-4 wide:left-4.5 ${session ? 'flex' : 'hidden min-[930px]:flex'}`}>
         {path.map((p, i) => (
           <button key={i} type="button" onClick={p.go} aria-current={i === path.length - 1 ? 'location' : undefined}
             className={`-mr-2 min-h-11 max-w-37 truncate bg-panel pr-5 font-hero text-[15px] font-semibold wide:max-w-52 ${i ? 'crumb pl-6' : 'crumb-first pl-4'} aria-[current]:bg-paper aria-[current]:text-ink`}>

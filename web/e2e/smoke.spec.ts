@@ -193,3 +193,14 @@ for (const width of [1280, 870, 378]) test(`the Discord button stands beside the
   // One row with the title, also on a phone.
   expect(a.y).toBeLessThan(title.y + title.height)
 })
+
+for (const width of [862, 900, 940, 1280]) test(`the crumb and the layout buttons share the top of the scene in Thai, ${width} px wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 700 })
+  await open(page, 'th')
+  const crumb = page.getByRole('button', { name: 'พหุจักรวาล' }), first = page.getByRole('button', { name: 'ใยจักรวาล' })
+  await expect(first).toBeVisible()
+  const [a, b] = [await crumb.isVisible() ? await crumb.boundingBox() : null, (await first.boundingBox())!]
+  // Without room for both the crumb goes away: before a session is picked it leads nowhere.
+  if (width > 930) expect(a).not.toBeNull()
+  if (a) expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(12)
+})
