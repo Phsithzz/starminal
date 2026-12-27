@@ -97,7 +97,7 @@ This opens the page with made-up sessions. Add `/#cards` to the address to see t
 | `npm run e2e` | Tests the built page in your installed Chrome |
 | `npm run typecheck` | Checks the types |
 | `npm run build` | Builds the page into `web/dist`, then both plugins into their `dist` folders |
-| `npm run pictures` | Takes the pictures of this README again, from the page you built last. It needs Chrome |
+| `npm run pictures` | Takes the pictures of this README and of the demo's link again, from the page you built last. It needs Chrome |
 | `claude plugin marketplace add ./plugin` | Installs from this folder instead of GitHub, so every session uses what you built last |
 | `claude --plugin-dir plugin/starminal` | Starts one session with the plugin from this folder, without an install |
 
@@ -166,6 +166,7 @@ plugin/              What people install
 web/                 The page
   public/            The tab icon and the licenses of the fonts
   licenses/          Collects the licenses of the libraries into the built page
+  demo/              What a shared link to the demo shows
   src/
     index.css        Colors, fonts, shapes and shadows
     fonts.css        The font files, one for Latin and one for Thai in each role
@@ -182,7 +183,7 @@ web/                 The page
   e2e/               Tests that click through the page in Chrome
 
 scripts/             Small tools for development, the build and release of the plugins, and the pictures
-docs/                The pictures of this README
+docs/                The pictures of this README, and the one that a link to the demo shows
 .claude-plugin/      The list of plugins that Claude Code reads from GitHub
 .github/workflows/   The checks GitHub runs on every push, and the release for every tag
 ```

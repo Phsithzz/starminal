@@ -1,4 +1,4 @@
-// Takes the pictures of the README from the sample sessions: `npm run build`, then `npm run pictures`.
+// Takes the pictures of the README, and the one that a shared link to the demo shows, from the sample sessions: `npm run build`, then `npm run pictures`.
 // The page gets a clock that only moves between two frames, so the GIF is smooth on a slow computer too.
 import { spawn } from 'node:child_process'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
@@ -25,12 +25,13 @@ try {
   await still.clock.runFor(17_000)
   await still.screenshot({ path: join(OUT, 'starminal.jpg'), type: 'jpeg', quality: 88 })
   await still.context().close()
+  await card()
   await film()
 } finally {
   await browser.close()
   vite.kill()
 }
-for (const f of ['starminal.jpg', 'starminal.gif']) console.log(f, `${(statSync(join(OUT, f)).size / 1e6).toFixed(1)} MB`)
+for (const f of ['starminal.jpg', 'preview.jpg', 'starminal.gif']) console.log(f, `${(statSync(join(OUT, f)).size / 1e6).toFixed(1)} MB`)
 
 async function open(viewport, deviceScaleFactor) {
   const context = await browser.newContext({ viewport, deviceScaleFactor }), page = await context.newPage()
@@ -41,6 +42,28 @@ async function open(viewport, deviceScaleFactor) {
   await page.clock.runFor(500)
   await page.waitForTimeout(1500)
   return page
+}
+
+/** People see it small, between other posts: the name, one sentence and the bubbles, without the list. */
+async function card() {
+  const page = await open({ width: 1200, height: 630 }, 1)
+  await page.addStyleTag({ content: `
+    header, aside, main nav, main nav ~ div, main p, [role=status], [role=alert] { display: none !important }
+    body { background: var(--color-ink) }
+    main { display: block !important } main > section { position: fixed !important; inset: 0 0 0 auto; width: 712px; height: 100% !important; mask-image: linear-gradient(90deg, transparent, #000 50px) }
+    #card { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: flex; flex-direction: column; padding: 112px 0 0 60px }
+    #card b { font: 400 124px/1 var(--font-hero); color: var(--color-paper); -webkit-text-stroke: 3px #000; paint-order: stroke; text-shadow: 7px 7px 0 var(--color-brand) }
+    #card span { font: 600 37px/1.35 var(--font-sans); color: var(--color-paper); margin-top: 22px }` })
+  await page.evaluate(() => {
+    const over = document.createElement('div')
+    over.id = 'card'
+    over.innerHTML = '<b>Starminal</b><span>Every AI coding session,<br>live on one page</span>'
+    document.body.append(over)
+  })
+  await page.clock.runFor(21_000)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: join(OUT, 'preview.jpg'), type: 'jpeg', quality: 88 })
+  await page.context().close()
 }
 
 async function film() {
