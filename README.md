@@ -49,6 +49,7 @@ Type `/starminal:open` in any Claude Code session. The page opens in your browse
 | To do this | Do that |
 | --- | --- |
 | Go into a session | Click its card or its bubble, or zoom in on it with the mouse wheel |
+| Go to the window where a session runs | Open its card and click **Go to this session**. A card that needs you shows the button right away |
 | See what changed in a file | Click the file's name. Blue lines were added, red ones removed |
 | Pick from all files of a session | Click `File 3/12` under the code |
 | Read code or the last answer on the whole screen | Click the arrows in the corner of its panel. The files are tabs there |
@@ -57,7 +58,15 @@ Type `/starminal:open` in any Claude Code session. The page opens in your browse
 | Arrange the universes in another way | **Web**, **Rings** or **Tower** |
 | Read the page in Thai | **TH** |
 
-Starminal only shows what happens. You still answer questions and permissions in Claude Code itself.
+Starminal never answers for you. The button only brings the window to the front, and you answer questions and permissions in Claude Code itself.
+
+| The session runs in | What the button does |
+| --- | --- |
+| A terminal, on Windows | Brings its window to the front, and its tab too in Windows Terminal. Two tabs with the same name look alike, so then it asks you to pick |
+| The desktop app, on Windows | Brings the app to the front. You pick the session there |
+| VS Code, on every system | Opens the session with the link of the Claude Code extension, in the VS Code window you used last |
+
+There is no button yet for terminals and the desktop app on macOS and Linux.
 
 ## Look after it
 
@@ -147,6 +156,8 @@ server/              The small program on your computer between Claude Code and 
     http.ts          The addresses it answers, and who may ask
     hub.ts           Holds the state of all sessions and tells the page what changed
     claudeList.ts    Compares with the sessions that Claude Code says are open
+    goTo.ts          Finds the program of a session, for the button that leads there
+    window.ts        Brings the window of a program to the front, on Windows
     save.ts          Remembers the sessions after a restart
     home.ts          The private folder and its key, in ~/.starminal
   test/
@@ -218,6 +229,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | The sample sessions | `shared/src/fake.ts` |
 | How the page connects again after a break | `web/src/source/live.ts` |
 | Who may read the sessions | `server/src/http.ts` |
+| Where **Go to this session** leads | `server/src/window.ts` for Windows, `web/src/lib/reach.ts` for VS Code |
 | When the server stops by itself | `server/src/serve.ts` |
 | Which events of Claude Code are used | `plugin/starminal/hooks/hooks.json`, and what they mean in `shared/src/claude.ts` |
 | What `/starminal:open` says | `plugin/starminal/commands/open.md`, `plugin/src/open.ts` |
