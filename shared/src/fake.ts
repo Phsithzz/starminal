@@ -112,15 +112,20 @@ const SAMPLES: Sample[] = [
   },
 ]
 
+/** Two sessions that work on the same thing, so they write to each other in turn. */
+const TALK = ['food', 'api'] as const
+const TALK_EVERY = 9000
+
 export function fakeState(now: number): State {
-  const changes = SAMPLES.flatMap(s => opening(s, now)).sort((a, b) => a.at - b.at)
+  const changes: Change[] = SAMPLES.flatMap(s => opening(s, now)).sort((a, b) => a.at - b.at)
+  changes.push({ session: TALK[1], at: now, type: 'message', from: TALK[0] })
   return changes.reduce(reduce, EMPTY)
 }
 
 function opening(s: Sample, now: number): Change[] {
   const began = now - s.startedAgo * MINUTE
   const settled = now - (s.waiting?.ago ?? s.done?.ago ?? 0) * MINUTE
-  const at = (time: number, ...bodies: ChangeBody[]) => bodies.map((body): Change => ({ session: s.id, at: time, name: s.name, app: s.app, model: 'claude-opus-5-6', ...body }))
+  const at = (time: number, ...bodies: ChangeBody[]) => bodies.map((body): Change => ({ session: s.id, at: time, name: s.name, app: s.app, model: 'claude-opus-5-6', address: s.id, ...body }))
   return [
     ...at(began, { type: 'start', ...(s.parentId && { parentId: s.parentId }) }, { type: 'prompt', text: s.title }),
     ...at(began, ...(s.plan ? [planOf(s.plan, s.planDone ?? 0)] : [])),
@@ -185,6 +190,12 @@ export function playFake(send: (change: Change) => void, clock: () => number = D
     later(60_000, () => { asking = false; emit('game', { type: 'working' }) })
   }
   later(20_000, ask)
+
+  const talk = (n: number) => {
+    emit(TALK[n % 2]!, { type: 'message', from: TALK[(n + 1) % 2]! })
+    later(TALK_EVERY, () => talk(n + 1))
+  }
+  later(4000, () => talk(0))
 
   return () => timers.forEach(clearTimeout)
 }
