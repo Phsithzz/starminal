@@ -1,7 +1,7 @@
 import type { Found, Session } from '@starminal/shared'
 import { useState } from 'react'
 import { useText } from '../lib/i18n'
-import { vscodeLink, type Reach } from '../lib/reach'
+import { linkTo, type Reach } from '../lib/reach'
 
 const LOOK = 'flex min-h-11 w-full items-center justify-center gap-2 border-3 border-black bg-cap px-3 font-hero text-lg font-bold text-cap-ink italic hover:bg-white disabled:opacity-60'
 
@@ -14,11 +14,11 @@ export function GoTo({ session, go }: { session: Session; go: Reach['go'] }) {
     setFound(await go(session.id))
     setLooking(false)
   }
-  const label = <><Icon />{text.goTo.button}</>
+  const link = linkTo(session), label = <><Icon />{text.goTo.button}</>
   return (
     <div className="relative mx-2.5 mb-2.5">
-      {session.app === 'vscode'
-        ? <a href={vscodeLink(session.id)} className={LOOK}>{label}</a>
+      {link
+        ? <a href={link} className={LOOK}>{label}</a>
         : <button type="button" onClick={() => void look()} disabled={isLooking} className={LOOK}>{label}</button>}
       {found && found !== 'front' && <p role="status" className="bg-ink/84 px-3 py-2 text-sm">{text.goTo[found]}</p>}
     </div>

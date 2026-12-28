@@ -2,12 +2,12 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test as base, type Page } from '@playwright/test'
-import type { ChangeBody } from '@starminal/shared'
+import type { Change, ChangeBody } from '@starminal/shared'
 import { openHome, type Home } from '../../server/src/home'
 import { serve, type Running } from '../../server/src/serve'
 
 /** `programs` is what Claude Code would list, and `wished` the programs whose window somebody asked for. */
-type Live = { url: string; home: Home; programs: { sessionId: string; pid: number }[]; wished: number[]; start(): Promise<Running>; send(session: string, ...bodies: ChangeBody[]): Promise<void> }
+type Live = { url: string; home: Home; programs: { sessionId: string; pid: number }[]; wished: number[]; start(): Promise<Running>; send(session: string, ...bodies: (ChangeBody & Partial<Change>)[]): Promise<void> }
 
 /** The real server with the built page, on its own port and in its own folder. */
 const test = base.extend<{ live: Live; page: Page }>({
@@ -86,6 +86,15 @@ test('a button leads to the window of exactly this session', async ({ page, live
 
   await card('old-one').getByRole('button').first().click()
   await expect(card('old-one').getByRole('button')).toHaveCount(1)
+})
+
+test('a session in the desktop app has a link to itself', async ({ page, live }) => {
+  await live.send('map', { app: 'desktop', idInApp: 'local_af79-d2', type: 'waiting' })
+  await live.send('older', { app: 'desktop', type: 'waiting' })
+  await page.goto(`${live.url}/#key=${live.home.token}`)
+  const card = (name: string) => cards(page).filter({ hasText: name })
+  await expect(card('map').getByRole('link', { name: 'Go to this session' })).toHaveAttribute('href', 'claude://code/continue?session=local_af79-d2')
+  await expect(card('older').getByRole('button', { name: 'Go to this session' })).toBeVisible()
 })
 
 test('the key leaves the address, and a reload still works', async ({ page, live }) => {

@@ -63,10 +63,10 @@ Starminal never answers for you. The button only brings the window to the front,
 | The session runs in | What the button does |
 | --- | --- |
 | A terminal, on Windows | Brings its window to the front, and its tab too in Windows Terminal. Two tabs with the same name look alike, so then it asks you to pick |
-| The desktop app, on Windows | Brings the app to the front. You pick the session there |
+| The desktop app | Opens the session with a link of the app, in the window or the split view that already shows it. Tried on Windows so far |
 | VS Code, on every system | Opens the session with the link of the Claude Code extension, in the VS Code window you used last |
 
-There is no button yet for terminals and the desktop app on macOS and Linux.
+There is no button yet for terminals on macOS and Linux.
 
 ## Look after it
 
@@ -230,7 +230,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | The sample sessions | `shared/src/fake.ts` |
 | How the page connects again after a break | `web/src/source/live.ts` |
 | Who may read the sessions | `server/src/http.ts` |
-| Where **Go to this session** leads | `server/src/window.ts` for Windows, `web/src/lib/reach.ts` for VS Code |
+| Where **Go to this session** leads | `server/src/window.ts` for Windows, `web/src/lib/reach.ts` for VS Code and the desktop app |
 | When the server stops by itself | `server/src/serve.ts` |
 | Which events of Claude Code are used | `plugin/starminal/hooks/hooks.json`, and what they mean in `shared/src/claude.ts` |
 | What `/starminal:open` says | `plugin/starminal/commands/open.md`, `plugin/src/open.ts` |
