@@ -65,6 +65,8 @@ export type Session = {
   parentId?: string
   /** Where other sessions send what they write to this one. */
   address?: string
+  /** The id that its app gave it, where that is not the one of the AI tool. A link to the session in that app needs it. */
+  idInApp?: string
   /** Who wrote to this session and when, the newest first and each once. What they wrote is not kept. */
   heard?: Heard[]
   /** Only its name and status are known: it was open before it could send anything itself. */
@@ -88,6 +90,7 @@ export type Change = {
   app?: App
   model?: string
   address?: string
+  idInApp?: string
 } & ChangeBody
 
 export type ChangeBody =

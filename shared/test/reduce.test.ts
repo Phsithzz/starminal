@@ -197,6 +197,11 @@ describe('sessions that come and go', () => {
     expect(s.sessions[0]!.name).toBe('shop')
   })
 
+  test('the id in the app stays known after changes that do not name it', () => {
+    const named = reduce(EMPTY, { session: 'a', at: 1000, app: 'desktop', idInApp: 'local_9f1c', type: 'start' })
+    expect(one([{ type: 'prompt', text: 'Add a map' }], named)).toMatchObject({ idInApp: 'local_9f1c', title: 'Add a map' })
+  })
+
   test('sessions do not mix', () => {
     const s = play([{ type: 'prompt', text: 'B' }], play([{ type: 'prompt', text: 'A' }]), 'b')
     expect(s.sessions.map(x => x.title)).toEqual(['A', 'B'])

@@ -23,6 +23,7 @@ export function fromClaude(raw: Raw, at: number): Change[] {
     ...(raw._client && { app: APPS[raw._client.entrypoint] ?? 'unknown' }),
     ...(typeof raw.model === 'string' && { model: raw.model }),
     ...(typeof raw._client?.address === 'string' && { address: addressOf(raw._client.address) }),
+    ...(typeof raw._client?.idInApp === 'string' && { idInApp: raw._client.idInApp }),
   }
   return bodies(raw, root, at).map(body => ({ ...about, ...body }))
 }

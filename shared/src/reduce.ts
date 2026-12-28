@@ -23,6 +23,7 @@ export function reduce(state: State, change: Change): State {
   if (change.model) after.model = change.model
   if (change.app && change.app !== 'unknown') after.app = change.app
   if (change.address) after.address = change.address
+  if (change.idInApp) after.idInApp = change.idInApp
   if (change.type === 'message') after.heard = hear(state.sessions, after, change)
 
   return {

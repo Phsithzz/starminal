@@ -211,6 +211,11 @@ describe('a message from another session', () => {
   })
 })
 
+test('the id that the app itself gave the session is told, where there is one', () => {
+  expect(hook('Stop', { _client: { entrypoint: 'claude-desktop', idInApp: 'local_9f1c' } })[0]).toMatchObject({ app: 'desktop', idInApp: 'local_9f1c' })
+  expect(hook('Stop', { _client: { entrypoint: 'cli' } })[0]).not.toHaveProperty('idInApp')
+})
+
 test('an interrupted turn is idle, a failed one says why', () => {
   expect(hook('Interrupt', { reason: 'stop' })).toMatchObject([{ type: 'idle' }])
   expect(hook('StopFailure', { error: 'rate_limit', error_details: 'Too many requests' })).toMatchObject([{ type: 'says', text: 'Too many requests' }, { type: 'turnEnd' }])

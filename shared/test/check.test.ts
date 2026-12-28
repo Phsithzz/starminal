@@ -33,6 +33,11 @@ describe('changes from another program', () => {
     expect(read({ ...base, address: 'cc-1', type: 'message', from: 'cc-2', text: 'x' })).toEqual({ ...base, address: 'cc-1', type: 'message', from: 'cc-2' })
   })
 
+  test('the id in the app is kept when it is a usable id', () => {
+    expect(read({ ...base, idInApp: 'local_9f1c', type: 'idle' })).toEqual({ ...base, idInApp: 'local_9f1c', type: 'idle' })
+    expect(read({ ...base, idInApp: 7, type: 'idle' })).toEqual({ ...base, type: 'idle' })
+  })
+
   test('unknown fields are dropped', () => {
     expect(read({ ...base, type: 'prompt', text: 'x', extra: 1, app: 'toaster', tool: {} })).toEqual({ ...base, type: 'prompt', text: 'x' })
   })

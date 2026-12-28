@@ -23,6 +23,7 @@ export function readChange(value: unknown, now: number): Change | null {
     ...(isOneOf(raw.app, ['terminal', 'vscode', 'desktop', 'headless', 'unknown']) && { app: raw.app }),
     ...(typeof raw.model === 'string' && { model: cut(raw.model, MAX_ID) }),
     ...(isId(raw.address) && { address: raw.address }),
+    ...(isId(raw.idInApp) && { idInApp: raw.idInApp }),
     ...body,
   }
 }
