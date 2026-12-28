@@ -1,26 +1,91 @@
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 // ../shared/src/privacy.ts
+/** Names of files and folders that usually hold passwords or keys. */
 const SECRET_NAMES = [
 	/^\.env/,
-	/^\.npmrc$/,
-	/^\.netrc$/,
+	/^\.(npmrc|netrc|git-credentials|pypirc|htpasswd|dev\.vars)$/,
+	/^\.(aws|ssh|gnupg|kube)$/,
+	/^kubeconfig$/,
 	/^id_(rsa|dsa|ecdsa|ed25519)/,
 	/^(credentials|secrets?)\.(json|ya?ml|toml|ini|txt|env)$/,
-	/\.(pem|key|p12|pfx|jks|keystore)$/
+	/^(.*firebase-adminsdk|service[-_]?account|client_secret).*\.json$/,
+	/\.(pem|key|p12|pfx|jks|keystore|tfvars|tfstate)$/
 ];
+/** Names that say nothing by themselves, only at the end of the path. */
+const SECRET_ENDS = /(^|\/)(credentials|\.docker\/config\.json)$/;
 /** True when a file, or a folder it is in, usually holds passwords or keys. */
 function isSecretPath(path) {
-	return path.toLowerCase().split(/[\\/]+/).some((part) => SECRET_NAMES.some((name) => name.test(part)));
+	const parts = path.toLowerCase().split(/[\\/]+/);
+	return SECRET_ENDS.test(parts.join("/")) || parts.some((part) => SECRET_NAMES.some((name) => name.test(part)));
 }
 const HIDDEN = "•••";
+/** Keys that can be told by their look, wherever they stand. A digit is asked for where the beginning is also an ordinary word. */
+const KEYS = new RegExp([
+	String.raw`-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,30}PRIVATE KEY-----|$)`,
+	String.raw`\b[spr]k_(?:live|test)_\w{10,}`,
+	String.raw`\b[spr]k-(?=[\w-]*\d)[\w-]{12,}`,
+	String.raw`\bwhsec_[\w+/=]{12,}`,
+	String.raw`\b(?:gh[pousr]|github_pat)_\w{12,}`,
+	String.raw`\bglpat-[\w-]{12,}`,
+	String.raw`\bxox[a-z]-[\w-]{10,}`,
+	String.raw`\b(?:npm|hf)_[A-Za-z0-9]{30,}`,
+	String.raw`\b(?:AKIA|ASIA)[A-Z0-9]{12,}`,
+	String.raw`\bAIza[\w-]{30,}`,
+	String.raw`\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*`
+].join("|"), "g");
 const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s"']+)`;
-/** Hides passwords and keys that are written inside a command. */
-function maskSecrets(command) {
-	return command.replace(/(\bBearer\s+)[^\s"']+/gi, `$1${HIDDEN}`).replace(new RegExp(String.raw`(\b\w*(?:key|token|secret|password|passwd|pwd)=)${VALUE}`, "gi"), `$1${HIDDEN}`).replace(new RegExp(String.raw`(--(?:api-key|token|secret|password)[ =])${VALUE}`, "gi"), `$1${HIDDEN}`).replace(/(:\/\/)[^\s/@]+@/g, `$1${HIDDEN}@`).replace(/\b(sk|pk|rk|ghp|gho|github_pat|xox[abp])[-_][\w-]{12,}/g, HIDDEN);
+const IN_WORDS = [
+	[/(\bBearer\s+)[^\s"']+/gi, `$1${HIDDEN}`],
+	[new RegExp(String.raw`(\b\w*(?:key|token|secret|password|passwd|pwd)=)${VALUE}`, "gi"), `$1${HIDDEN}`],
+	[new RegExp(String.raw`(--(?:api-key|token|secret|password)[ =])${VALUE}`, "gi"), `$1${HIDDEN}`],
+	[new RegExp(String.raw`((?:\b(?:password|passwd|pwd)|รหัสผ่าน)\s?:\s?)${VALUE}`, "gi"), `$1${HIDDEN}`],
+	[/(:\/\/)[^\s/@]+@/g, `$1${HIDDEN}@`]
+];
+/** Hides passwords and keys in a command or in what somebody wrote. */
+const maskSecrets = (text) => replaceAll(text.replace(KEYS, HIDDEN), IN_WORDS);
+const NAME = String.raw`(?<![\w-])["'\x60]?[\w.-]{0,60}(?:api[-_]?key|access[-_]?key|secret[-_]?key|private[-_]?key|secret|token|password|passwd|pwd)["'\x60]?`;
+/** Code is full of names like `token`, so only a written value counts, never one that is read from somewhere. */
+const IN_CODE = [
+	[/(\bBearer\s+)[\w.~+/-]{16,}=*/g, `$1${HIDDEN}`],
+	[new RegExp(String.raw`(${NAME}\s{0,9}(?::\s{0,9}\w{1,40}\s{0,9})?(?:=>|:=|[:=])\s{0,9})(["'\x60])[^\s"'\x60$]{6,}\2`, "gi"), `$1$2${HIDDEN}$2`],
+	[/^([\s-]{0,40}(?:export\s+)?[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD)=)[^\s"'`$<{(]\S*/, `$1${HIDDEN}`],
+	[/(:\/\/)[^\s/@:"'`]+:[^\s/@"'`$]+@/g, `$1${HIDDEN}@`]
+];
+const SETTINGS_FILE = /\.(ya?ml|properties|ini|conf|cfg|toml)$/i;
+const IN_SETTINGS = [[new RegExp(String.raw`^([\s-]{0,40}${NAME}\s{0,9}[:=]\s{0,9})[^\s"'$<{(#]\S*`, "i"), `$1${HIDDEN}`]];
+/** The page shows only the beginning of a line, so what is far behind it needs no look. */
+const FAR = 4e3;
+/** Hides passwords and keys that are written in the lines of a file. */
+function maskLines(lines, path) {
+	const rules = SETTINGS_FILE.test(path) ? [...IN_CODE, ...IN_SETTINGS] : IN_CODE;
+	let isInKey = false;
+	return lines.map((full) => {
+		const line = full.slice(0, FAR), wasInKey = isInKey;
+		if (/-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----/.test(line)) isInKey = true;
+		if (/-----END [A-Z ]{0,30}PRIVATE KEY-----/.test(line)) isInKey = false;
+		return wasInKey ? HIDDEN : replaceAll(line.replace(KEYS, HIDDEN), rules);
+	});
+}
+const replaceAll = (text, rules) => rules.reduce((t, [find, put]) => t.replace(find, put), text);
+// ../shared/src/proof.ts
+/**
+* How a server shows that it has the key of this person, before anybody sends it the key or a prompt. On a computer with
+* several users another program may have the port. The answer fits only one question, so nobody can keep it for later, and
+* only one port, so nobody can pass it on.
+*/
+async function proofOf(key, port, question) {
+	const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`proof ${port} ${question} ${key}`));
+	return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+const newQuestion = () => crypto.randomUUID();
+/** `answer` is what a server said about itself. */
+async function isOurs(answer, key, port, question) {
+	const { app, proof } = answer ?? {};
+	return app === "starminal" && proof === await proofOf(key, port, question);
 }
 // ../shared/src/claude.ts
 const MAX_LINES = 400;
@@ -43,7 +108,9 @@ function fromClaude(raw, at) {
 		at,
 		...root && { name: slashes(root).split("/").filter(Boolean).at(-1) ?? "" },
 		...raw._client && { app: APPS[raw._client.entrypoint] ?? "unknown" },
-		...typeof raw.model === "string" && { model: raw.model }
+		...typeof raw.model === "string" && { model: raw.model },
+		...typeof raw._client?.address === "string" && { address: addressOf(raw._client.address) },
+		...typeof raw._client?.idInApp === "string" && { idInApp: raw._client.idInApp }
 	};
 	return bodies(raw, root, at).map((body) => ({
 		...about,
@@ -59,13 +126,17 @@ function bodies(raw, root, at) {
 			type: "start",
 			...raw._parent && { parentId: String(raw._parent) }
 		}];
-		case "UserPromptSubmit": return [...raw._parent ? [{
-			type: "start",
-			parentId: String(raw._parent)
-		}] : [], {
-			type: "prompt",
-			text: userWords(String(raw.prompt ?? ""))
-		}];
+		case "UserPromptSubmit": return [
+			...raw._parent ? [{
+				type: "start",
+				parentId: String(raw._parent)
+			}] : [],
+			{
+				type: "prompt",
+				text: userWords(String(raw.prompt ?? ""))
+			},
+			...messages(String(raw.prompt ?? ""))
+		];
 		case "PreToolUse":
 			if (tool === "AskUserQuestion") return [];
 			return planOf(tool, input) ?? [{
@@ -113,7 +184,7 @@ function bodies(raw, root, at) {
 		case "TaskCreated": return [{
 			type: "planItem",
 			id: String(raw.task_id),
-			text: String(raw.task_subject ?? ""),
+			text: clip(String(raw.task_subject ?? ""), 200),
 			state: "todo"
 		}];
 		case "TaskCompleted": return [{
@@ -133,14 +204,25 @@ function bodies(raw, root, at) {
 		default: return [];
 	}
 }
-const SYSTEM_BLOCK = /<(browser_instruction|system-reminder|task-notification|ide_\w+|local-command-\w+|command-(?:name|message))\b[^>]*>[\s\S]*?<\/\1>/g;
+const SYSTEM_BLOCK = /<(cross-session-message|browser_instruction|system-reminder|task-notification|ide_\w+|local-command-\w+|command-(?:name|message))\b[^>]*>[\s\S]*?<\/\1>/g;
 /** The prompt without the text that apps add around it. Empty when the user typed nothing. */
 function userWords(prompt) {
 	if (/^(\[SYSTEM NOTIFICATION|\/starminal:)/.test(prompt)) return "";
 	return clip(prompt.replace(SYSTEM_BLOCK, " ").replace(/<\/?pasted_content\b[^>]*>/g, " "));
 }
+/** The file name of a socket or a pipe. The folder before it says nothing more, and may hold the name of the user. */
+const addressOf = (path) => path.split(/[\\/:]/).at(-1);
+/** Messages from other sessions arrive as a prompt of their own. Anywhere else such a text is only a quote. */
+function messages(prompt) {
+	if (!prompt.startsWith("<cross-session-message ")) return [];
+	return [...prompt.matchAll(/^<cross-session-message\b[^>\n]*? from="([^"\n]+)"/gm)].map(([, from]) => ({
+		type: "message",
+		from: addressOf(from)
+	}));
+}
+/** Every text that people or the AI wrote goes through here or through `says`, so no key gets past. */
 const clip = (text, max = MAX_TEXT) => {
-	const flat = text.replace(/\s+/g, " ").trim();
+	const flat = maskSecrets(text.replace(/\s+/g, " ").trim());
 	return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
 };
 /** The last words keep their lines, because the page can show them whole. */
@@ -193,7 +275,7 @@ function stepOf(tool, input, root) {
 }
 function commandLine(command) {
 	const text = String(command ?? "").replace(/^\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*(&&|;)\s*/, "");
-	return clip(maskSecrets(text), 120);
+	return clip(text, 120);
 }
 const TEST_COMMAND = [
 	/^(npm|pnpm|yarn|bun)\s+(run\s+)?(t|test)\b/,
@@ -256,13 +338,17 @@ function shellEdits(diff, root, at) {
 }
 function changeOf(full, lines, root, at) {
 	const count = (sign) => lines.filter((l) => l.sign === sign).length;
-	const hidden = isSecretPath(full);
+	const hidden = isSecretPath(full), first = hidden ? [] : lines.slice(0, MAX_LINES);
+	const texts = maskLines(first.map((l) => l.text), full);
 	return {
 		path: shortPath(full, root),
 		at,
 		added: count("+"),
 		removed: count("-"),
-		patch: hidden ? [] : lines.slice(0, MAX_LINES),
+		patch: first.map(({ sign }, i) => ({
+			sign,
+			text: texts[i].slice(0, MAX_LINE)
+		})),
 		...hidden && { hidden },
 		...!hidden && lines.length > MAX_LINES && { cut: true }
 	};
@@ -271,9 +357,9 @@ function linesOf(input, response) {
 	const hunks = Array.isArray(response.structuredPatch) ? response.structuredPatch : [];
 	if (!hunks.length) {
 		const text = String(response.content ?? input.content ?? input.new_source ?? "").replace(/\r?\n$/, "");
-		return text ? text.split(/\r?\n/).map((t) => ({
+		return text ? text.split(/\r?\n/).map((text) => ({
 			sign: "+",
-			text: t.slice(0, MAX_LINE)
+			text
 		})) : [];
 	}
 	return linesOfHunks(hunks);
@@ -284,7 +370,7 @@ function linesOfHunks(hunks) {
 		text: "⋯"
 	}] : [], ...hunk.lines.filter((l) => !l.startsWith("\\")).map((l) => ({
 		sign: l[0] ?? " ",
-		text: l.slice(1, MAX_LINE)
+		text: l.slice(1)
 	}))]);
 }
 function askOf(tool, input, root) {
@@ -386,18 +472,6 @@ function makeKey(dir) {
 	rmSync(draft, { force: true });
 	return key;
 }
-[
-	"default-src 'self'",
-	"style-src 'self' 'unsafe-inline'",
-	"img-src 'self' data: blob:",
-	"font-src 'self' data:",
-	"object-src 'none'",
-	"base-uri 'none'",
-	"form-action 'none'",
-	"frame-ancestors 'none'"
-].join("; ");
-/** Lets a program see whose server this is without sending or showing the key. */
-const idOf = (token) => createHash("sha256").update(`id ${token}`).digest("hex").slice(0, 16);
 // ../server/src/single.ts
 const ANSWER_WITHIN$1 = 1500;
 /** The port in the note of the last server, which may be gone by now. */
@@ -411,11 +485,14 @@ function readNote(home) {
 }
 /** Who answers on a port: nobody, this person's Starminal, or something that is not ours to touch. */
 async function look(port, home) {
-	for (let i = 0; i < 3; i++) try {
-		const health = await (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(ANSWER_WITHIN$1) })).json().catch(() => null);
-		return health?.app === "starminal" && health.id === idOf(home.token) ? { version: String(health.version) } : "other";
-	} catch (error) {
-		if (codeOf(error) === "ECONNREFUSED") return "free";
+	for (let i = 0; i < 3; i++) {
+		const question = newQuestion();
+		try {
+			const health = await (await fetch(`http://127.0.0.1:${port}/api/health?ask=${question}`, { signal: AbortSignal.timeout(ANSWER_WITHIN$1) })).json().catch(() => null);
+			return await isOurs(health, home.token, port, question) ? { version: String(health.version) } : "other";
+		} catch (error) {
+			if (codeOf(error) === "ECONNREFUSED") return "free";
+		}
 	}
 	return "other";
 }
@@ -438,7 +515,7 @@ const failedFile = (home) => join(home.dir, "failed");
 const failedAt = (home) => statSync(failedFile(home), { throwIfNoEntry: false })?.mtimeMs ?? 0;
 async function runningPort(home) {
 	const port = portOf(home), found = await look(port, home);
-	return typeof found === "object" && !isOlder(found.version, "0.1.0") ? port : null;
+	return typeof found === "object" && !isOlder(found.version, "0.2.0") ? port : null;
 }
 /** The server decides itself whether it is needed, so it does no harm when several hooks do this at once. */
 async function startServer(home) {
@@ -479,7 +556,9 @@ async function run() {
 	if (event === "SessionStart" || event === "UserPromptSubmit") raw._parent = parentOf(headOf(String(raw.transcript_path ?? "")));
 	raw._client = {
 		entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT,
-		root: process.env.CLAUDE_PROJECT_DIR
+		root: process.env.CLAUDE_PROJECT_DIR,
+		address: process.env.CLAUDE_CODE_MESSAGING_SOCKET,
+		idInApp: process.env.CLAUDE_CODE_HOST_SESSION_ID
 	};
 	const changes = fromClaude(raw, Math.round(performance.timeOrigin));
 	if (!changes.length) return;

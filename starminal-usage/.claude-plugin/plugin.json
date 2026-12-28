@@ -1,6 +1,6 @@
 {
   "name": "starminal-usage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows your plan limits, context and cost on the Starminal page. Needs the starminal plugin.",
   "author": { "name": "Phsithzz" },
   "homepage": "https://github.com/Phsithzz/starminal",

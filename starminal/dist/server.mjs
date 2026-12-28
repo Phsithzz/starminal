@@ -109,6 +109,29 @@ function makeKey(dir) {
 	rmSync(draft, { force: true });
 	return key;
 }
+// ../server/src/goTo.ts
+const OLD = 12e4;
+/**
+* Finds the program of a session in Claude Code's own list and brings its window to the front.
+* The regular look at that list goes through here too, so most clicks need no look of their own.
+*/
+function createFinder(ask, front, clock = Date.now) {
+	let programs = /* @__PURE__ */ new Map(), at = -1e400;
+	const list = async () => {
+		const found = await ask();
+		programs = new Map((Array.isArray(found) ? found : []).filter((e) => Number.isInteger(e?.pid) && e.pid > 0).map((e) => [e.sessionId, e.pid]));
+		at = clock();
+		return found;
+	};
+	return {
+		list,
+		async goTo(session) {
+			if (clock() - at > OLD || !programs.has(session)) await list().catch(() => {});
+			const pid = programs.get(session);
+			return pid ? front(pid) : "lost";
+		}
+	};
+}
 // ../shared/src/types.ts
 /** The longest answer of a session that is kept. */
 const MAX_SAYS = 2e4;
@@ -136,6 +159,9 @@ function reduce(state, change) {
 	if (!after.name && change.name) after.name = change.name;
 	if (change.model) after.model = change.model;
 	if (change.app && change.app !== "unknown") after.app = change.app;
+	if (change.address) after.address = change.address;
+	if (change.idInApp) after.idInApp = change.idInApp;
+	if (change.type === "message") after.heard = hear(state.sessions, after, change);
 	return {
 		sessions: index < 0 ? [...state.sessions, after] : state.sessions.with(index, after),
 		limits: change.type === "usage" && change.limits ? mergeLimits(state.limits, change.limits) : state.limits
@@ -206,6 +232,7 @@ function apply(s, c) {
 			...s,
 			says: c.text
 		};
+		case "message": return { ...s };
 		case "turnEnd": return s.agents.length ? { ...s } : to(s, "done", c.at);
 		case "plan": return {
 			...s,
@@ -263,6 +290,14 @@ function addFile(s, file) {
 		removed: s.removed + file.removed
 	};
 }
+/** After /clear a new session has the address of the old one, so the one that did something last is meant. */
+function hear(sessions, me, { from, at }) {
+	const sender = sessions.filter((s) => s.address === from && s.id !== me.id).sort((a, b) => b.lastEventAt - a.lastEventAt)[0];
+	return sender ? [{
+		from: sender.id,
+		at
+	}, ...(me.heard ?? []).filter((h) => h.from !== sender.id)] : me.heard;
+}
 function setItem(plan, c) {
 	if (plan.some((p) => p.id === c.id)) return plan.map((p) => p.id === c.id ? {
 		...p,
@@ -289,7 +324,40 @@ function advance(plan) {
 function mergeLimits(old, fresh) {
 	return [...old.map((l) => fresh.find((f) => f.kind === l.kind) ?? l), ...fresh.filter((f) => !old.some((l) => l.kind === f.kind))];
 }
-String.raw`("[^"]*"|'[^']*'|[^\s"']+)`;
+new RegExp([
+	String.raw`-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,30}PRIVATE KEY-----|$)`,
+	String.raw`\b[spr]k_(?:live|test)_\w{10,}`,
+	String.raw`\b[spr]k-(?=[\w-]*\d)[\w-]{12,}`,
+	String.raw`\bwhsec_[\w+/=]{12,}`,
+	String.raw`\b(?:gh[pousr]|github_pat)_\w{12,}`,
+	String.raw`\bglpat-[\w-]{12,}`,
+	String.raw`\bxox[a-z]-[\w-]{10,}`,
+	String.raw`\b(?:npm|hf)_[A-Za-z0-9]{30,}`,
+	String.raw`\b(?:AKIA|ASIA)[A-Z0-9]{12,}`,
+	String.raw`\bAIza[\w-]{30,}`,
+	String.raw`\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*`
+].join("|"), "g");
+const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s"']+)`;
+new RegExp(String.raw`(\b\w*(?:key|token|secret|password|passwd|pwd)=)${VALUE}`, "gi"), new RegExp(String.raw`(--(?:api-key|token|secret|password)[ =])${VALUE}`, "gi"), new RegExp(String.raw`((?:\b(?:password|passwd|pwd)|รหัสผ่าน)\s?:\s?)${VALUE}`, "gi");
+const NAME = String.raw`(?<![\w-])["'\x60]?[\w.-]{0,60}(?:api[-_]?key|access[-_]?key|secret[-_]?key|private[-_]?key|secret|token|password|passwd|pwd)["'\x60]?`;
+new RegExp(String.raw`(${NAME}\s{0,9}(?::\s{0,9}\w{1,40}\s{0,9})?(?:=>|:=|[:=])\s{0,9})(["'\x60])[^\s"'\x60$]{6,}\2`, "gi");
+new RegExp(String.raw`^([\s-]{0,40}${NAME}\s{0,9}[:=]\s{0,9})[^\s"'$<{(#]\S*`, "i");
+// ../shared/src/proof.ts
+/**
+* How a server shows that it has the key of this person, before anybody sends it the key or a prompt. On a computer with
+* several users another program may have the port. The answer fits only one question, so nobody can keep it for later, and
+* only one port, so nobody can pass it on.
+*/
+async function proofOf(key, port, question) {
+	const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`proof ${port} ${question} ${key}`));
+	return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+const newQuestion = () => crypto.randomUUID();
+/** `answer` is what a server said about itself. */
+async function isOurs(answer, key, port, question) {
+	const { app, proof } = answer ?? {};
+	return app === "starminal" && proof === await proofOf(key, port, question);
+}
 // ../shared/src/check.ts
 const MINUTE$1 = 6e4;
 const MAX_ID = 200;
@@ -301,7 +369,7 @@ const MAX_ITEMS = 200;
 function readChange(value, now) {
 	const raw = record(value);
 	if (!raw || !isId(raw.session) || !isNumber(raw.at)) return null;
-	const body = readBody(raw);
+	const body = readBody$1(raw);
 	if (!body) return null;
 	return {
 		session: raw.session,
@@ -315,10 +383,12 @@ function readChange(value, now) {
 			"unknown"
 		]) && { app: raw.app },
 		...typeof raw.model === "string" && { model: cut(raw.model, MAX_ID) },
+		...isId(raw.address) && { address: raw.address },
+		...isId(raw.idInApp) && { idInApp: raw.idInApp },
 		...body
 	};
 }
-function readBody(raw) {
+function readBody$1(raw) {
 	switch (raw.type) {
 		case "waiting":
 		case "working":
@@ -334,6 +404,10 @@ function readBody(raw) {
 		case "says": return typeof raw.text === "string" ? {
 			type: raw.type,
 			text: cut(raw.text, raw.type === "says" ? MAX_SAYS : MAX_TEXT)
+		} : null;
+		case "message": return isId(raw.from) ? {
+			type: "message",
+			from: raw.from
 		} : null;
 		case "step": {
 			const step = readStep(raw.step);
@@ -491,6 +565,49 @@ const isPlanState = (value) => isOneOf(value, [
 	"doing",
 	"done"
 ]);
+// ../server/src/caller.ts
+const LISTS = ["/proc/net/tcp", "/proc/net/tcp6"];
+const read = (file) => readFileSync(file, "utf8");
+/**
+* True when another user of this computer opened the connection from port `from` to port `to`. Linux shows every user how
+* the others started their programs, so somebody could see the address of the page and be faster than the browser. Only
+* Linux has these lists. The system itself (0) may come in: it passes on the browser of Windows to a Linux inside it.
+*/
+function isOtherUser(from, to, list = read, me = process.getuid?.() ?? null) {
+	if (me === null) return false;
+	return LISTS.some((file) => ownersOf(textOf(file, list), from, to).some((user) => user !== me && user !== 0));
+}
+function textOf(file, list) {
+	try {
+		return list(file);
+	} catch {
+		return "";
+	}
+}
+function ownersOf(text, from, to) {
+	const [start, end] = [from, to].map((port) => ":" + port.toString(16).toUpperCase().padStart(4, "0"));
+	return text.split("\n").map((line) => line.trim().split(/\s+/)).filter(([, local, remote]) => local?.endsWith(start) && remote?.endsWith(end)).map((columns) => Number(columns[7]));
+}
+// ../server/src/passes.ts
+/** Long enough for a browser that starts cold and asks which person it is for. */
+const GOOD_FOR = 3e5;
+/** A pass stands in the address of the page instead of the key. It works once, so whoever finds the address later has nothing. */
+function createPasses(clock = Date.now) {
+	const open = /* @__PURE__ */ new Map();
+	return {
+		make() {
+			for (const [pass, end] of open) if (clock() >= end) open.delete(pass);
+			const pass = randomBytes(32).toString("base64url");
+			open.set(pass, clock() + GOOD_FOR);
+			return pass;
+		},
+		use(pass) {
+			const end = open.get(pass);
+			open.delete(pass);
+			return end !== void 0 && clock() < end;
+		}
+	};
+}
 // ../server/src/http.ts
 const MAX_BODY = 1048576;
 const MAX_UNSENT = 16777216;
@@ -517,27 +634,36 @@ const POLICY = [
 	"form-action 'none'",
 	"frame-ancestors 'none'"
 ].join("; ");
-function createApp({ hub, token, version, webDir, onQuit }) {
+function createApp({ hub, token, version, webDir, onQuit, goTo, isOtherUser: isOtherUser$1 = isOtherUser }) {
+	const reach = goTo ? [
+		"vscode",
+		"terminal",
+		"desktop",
+		"unknown"
+	] : ["vscode"];
+	const passes = createPasses();
 	const files = webDir ? listFiles(webDir) : /* @__PURE__ */ new Map();
 	return (req, res) => {
 		res.setHeader("X-Content-Type-Options", "nosniff");
 		res.setHeader("Referrer-Policy", "no-referrer");
 		const path = (req.url ?? "/").split("?")[0];
 		if (!isOwnAddress(req)) return end(res, 403);
-		if (path === "/api/health") return json(res, {
-			app: "starminal",
-			version,
-			id: idOf(token)
-		});
-		if (path.startsWith("/api/") && !hasKey(req, token)) return end(res, 401);
+		if (path === "/api/health") return void tellWho(req, res, version, token);
 		const route = `${req.method} ${path}`;
+		if (route === "POST /api/key") return isOtherUser$1(req.socket.remotePort, req.socket.localPort) ? end(res, 403) : void takePass(req, res, passes, token);
+		if (path === "/api/key") return end(res, 405);
+		if (path.startsWith("/api/") && !hasKey(req, token)) return end(res, 401);
+		if (route === "POST /api/pass") return json(res, { pass: passes.make() });
 		if (route === "POST /api/changes") return void takeChanges(req, res, hub);
-		if (route === "GET /api/stream") return stream(res, hub);
+		if (route === "GET /api/stream") return stream(res, hub, reach);
+		if (route === "POST /api/goto" && goTo) return void takeWish(req, res, hub, goTo);
 		if (route === "POST /api/quit") return void res.on("finish", onQuit).writeHead(204).end();
 		if ([
 			"/api/changes",
 			"/api/stream",
-			"/api/quit"
+			"/api/quit",
+			"/api/goto",
+			"/api/pass"
 		].includes(path)) return end(res, 405);
 		if (path.startsWith("/api/")) return end(res, 404);
 		if (req.method !== "GET" && req.method !== "HEAD") return end(res, 405);
@@ -551,8 +677,15 @@ function isOwnAddress(req) {
 	const { host, origin } = req.headers;
 	return own.includes(host ?? "") && (origin === void 0 || own.includes(origin.replace(/^http:\/\//, "")));
 }
-/** Lets a program see whose server this is without sending or showing the key. */
-const idOf = (token) => createHash("sha256").update(`id ${token}`).digest("hex").slice(0, 16);
+/** Says what this is. Who asks a question also gets a proof that this server has the key, see `proofOf`. */
+async function tellWho(req, res, version, token) {
+	const question = new URLSearchParams(req.url.split("?")[1]).get("ask") ?? "";
+	json(res, {
+		app: "starminal",
+		version,
+		.../^[\w-]{20,100}$/.test(question) && { proof: await proofOf(token, req.socket.localPort, question) }
+	});
+}
 const digest = (text) => createHash("sha256").update(text).digest();
 const hasKey = (req, token) => timingSafeEqual(digest(req.headers.authorization ?? ""), digest(`Bearer ${token}`));
 const end = (res, status) => {
@@ -564,16 +697,21 @@ const json = (res, value) => {
 		"Cache-Control": "no-store"
 	}).end(JSON.stringify(value));
 };
-async function takeChanges(req, res, hub) {
+/** Gives the text of a request, or null when it is too long. */
+async function readBody(req) {
 	const parts = [];
 	let size = 0;
+	for await (const part of req) {
+		size += part.length;
+		if (size <= MAX_BODY) parts.push(part);
+	}
+	return size > MAX_BODY ? null : Buffer.concat(parts).toString("utf8");
+}
+async function takeChanges(req, res, hub) {
 	try {
-		for await (const part of req) {
-			size += part.length;
-			if (size <= MAX_BODY) parts.push(part);
-		}
-		if (size > MAX_BODY) return end(res, 413);
-		const list = JSON.parse(Buffer.concat(parts).toString("utf8"));
+		const body = await readBody(req);
+		if (body === null) return end(res, 413);
+		const list = JSON.parse(body);
 		if (!Array.isArray(list)) return end(res, 400);
 		const now = Date.now();
 		hub.push(list.flatMap((value) => readChange(value, now) ?? []));
@@ -582,7 +720,27 @@ async function takeChanges(req, res, hub) {
 		if (!res.headersSent) end(res, 400);
 	}
 }
-function stream(res, hub) {
+async function takePass(req, res, passes, token) {
+	try {
+		const { pass } = JSON.parse(await readBody(req) ?? "");
+		if (passes.use(pass)) json(res, { key: token });
+		else end(res, 403);
+	} catch {
+		if (!res.headersSent) end(res, 400);
+	}
+}
+/** The page only names a session. Which program that is, the server finds out by itself. */
+async function takeWish(req, res, hub, goTo) {
+	try {
+		const wish = JSON.parse(await readBody(req) ?? "");
+		const session = hub.state().sessions.find((s) => s.id === wish?.session && s.status !== "closed");
+		if (!session) return end(res, 404);
+		json(res, { found: await goTo(session.id) });
+	} catch {
+		if (!res.headersSent) end(res, 400);
+	}
+}
+function stream(res, hub, reach) {
 	const send = (event, data) => {
 		if (res.writableLength > MAX_UNSENT) return void res.destroy();
 		res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -592,6 +750,7 @@ function stream(res, hub) {
 		"Cache-Control": "no-store"
 	});
 	send("state", hub.state());
+	send("reach", reach);
 	const stop = hub.watch((change) => send("change", change));
 	const ping = setInterval(() => res.write(": ping\n\n"), PING_EVERY);
 	res.on("close", () => {
@@ -753,11 +912,14 @@ function readNote(home) {
 }
 /** Who answers on a port: nobody, this person's Starminal, or something that is not ours to touch. */
 async function look(port, home) {
-	for (let i = 0; i < 3; i++) try {
-		const health = await (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(ANSWER_WITHIN) })).json().catch(() => null);
-		return health?.app === "starminal" && health.id === idOf(home.token) ? { version: String(health.version) } : "other";
-	} catch (error) {
-		if (codeOf(error) === "ECONNREFUSED") return "free";
+	for (let i = 0; i < 3; i++) {
+		const question = newQuestion();
+		try {
+			const health = await (await fetch(`http://127.0.0.1:${port}/api/health?ask=${question}`, { signal: AbortSignal.timeout(ANSWER_WITHIN) })).json().catch(() => null);
+			return await isOurs(health, home.token, port, question) ? { version: String(health.version) } : "other";
+		} catch (error) {
+			if (codeOf(error) === "ECONNREFUSED") return "free";
+		}
 	}
 	return "other";
 }
@@ -789,7 +951,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // ../server/src/serve.ts
 const MINUTE = 6e4;
 /** Starts the server, or gives null when one already runs. */
-async function serve({ home, version, port: wanted = PORT, webDir, idleMs = 30 * MINUTE, tickMs = MINUTE, list }) {
+async function serve({ home, version, port: wanted = PORT, webDir, idleMs = 30 * MINUTE, tickMs = MINUTE, list, front }) {
 	const server = createServer();
 	const port = await takePort(server, {
 		home,
@@ -817,22 +979,23 @@ async function serve({ home, version, port: wanted = PORT, webDir, idleMs = 30 *
 		});
 		server.closeAllConnections();
 	});
+	const finder = list && front && createFinder(list, front);
 	server.on("request", createApp({
 		hub,
 		token: home.token,
 		version,
 		webDir,
-		onQuit: stop
+		onQuit: stop,
+		goTo: finder?.goTo
 	}));
 	writeFileSync(home.infoFile, JSON.stringify({
 		port,
 		pid: process.pid,
-		version,
-		id: idOf(home.token)
+		version
 	}));
 	let neededAt = Date.now();
 	const stopList = list && watchClaude(hub, {
-		list,
+		list: finder?.list ?? list,
 		isNeeded: () => pages() > 0
 	});
 	const tick = setInterval(() => {
@@ -849,19 +1012,126 @@ async function serve({ home, version, port: wanted = PORT, webDir, idleMs = 30 *
 		stopped
 	};
 }
+// ../server/src/window.ts
+/** In the order of the exit codes below. */
+const RESULTS = [
+	"front",
+	"blinks",
+	"tabs",
+	"lost"
+];
+/**
+* A program in a terminal knows its console, and the console knows its window. Every other program is inside the first
+* window among the programs that started it. The result is the exit code, because the output goes away with the console.
+*/
+const SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+trap { exit 3 }
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class Win {
+  [DllImport("kernel32.dll")] static extern bool AttachConsole(uint id);
+  [DllImport("kernel32.dll")] static extern bool FreeConsole();
+  [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetConsoleTitle(StringBuilder text, uint size);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern bool FlashWindow(IntPtr window, bool invert);
+  [DllImport("user32.dll")] static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
+  public static string Title = "";
+  public static IntPtr OfConsole(uint id) {
+    FreeConsole();
+    if (!AttachConsole(id)) return IntPtr.Zero;
+    var text = new StringBuilder(1024);
+    GetConsoleTitle(text, 1024);
+    Title = text.ToString();
+    var window = GetAncestor(GetConsoleWindow(), 3);
+    FreeConsole();
+    return IsWindowVisible(window) ? window : IntPtr.Zero;
+  }
+  public static bool Front(IntPtr window) {
+    if (IsIconic(window)) ShowWindow(window, 9);
+    for (var i = 0; i < 4; i++) {
+      // Windows listens only to the program that had the last input. This is a mouse that does not move.
+      if (i > 0) mouse_event(1, 0, 0, 0, UIntPtr.Zero);
+      SetForegroundWindow(window);
+      System.Threading.Thread.Sleep(60);
+      if (GetForegroundWindow() == window) return true;
+    }
+    FlashWindow(window, true);
+    return false;
+  }
+}
+'@
+$id = [uint32]$env:STARMINAL_FIND
+$window = [Win]::OfConsole($id)
+$inTerminal = $window -ne [IntPtr]::Zero
+for ($i = 0; -not $inTerminal -and $id -and $i -lt 12; $i++) {
+  $program = Get-Process -Id $id -ErrorAction SilentlyContinue
+  # Windows itself started the rest, and its window is only the desktop or a folder.
+  if (-not $program -or $program.ProcessName -eq 'explorer') { exit 3 }
+  $window = $program.MainWindowHandle
+  if ($window -and $window -ne [IntPtr]::Zero) { break }
+  $id = (Get-CimInstance Win32_Process -Filter "ProcessId=$id").ParentProcessId
+}
+if (-not $window -or $window -eq [IntPtr]::Zero) { exit 3 }
+# Of another program only the app is known, not which of its windows or tabs has the session.
+$sure = $inTerminal
+if ($inTerminal) {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $a = [System.Windows.Automation.AutomationElement]
+  $isTab = New-Object System.Windows.Automation.PropertyCondition($a::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
+  $tabs = @($a::FromHandle($window).FindAll('Descendants', $isTab))
+  if ($tabs.Count -gt 1) {
+    # Claude Code turns a small sign in front of the name while it works.
+    $sign = '^[^\p{L}\p{N}]+'
+    $name = [Win]::Title -replace $sign
+    $same = @($tabs | Where-Object { ($_.Current.Name -replace $sign) -eq $name })
+    $sure = $same.Count -eq 1
+    if ($sure) { $same[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+  }
+}
+if (-not [Win]::Front($window)) { exit 1 }
+if (-not $sure) { exit 2 }
+exit 0
+`;
+/** Brings the window of a running program to the front. It presses no key and types nothing. */
+function bringToFront(pid) {
+	return new Promise((done) => {
+		const shell = join(process.env.SystemRoot ?? "C:\\Windows", "System32/WindowsPowerShell/v1.0/powershell.exe");
+		execFile(shell, [
+			"-NoProfile",
+			"-NonInteractive",
+			"-Command",
+			SCRIPT
+		], {
+			windowsHide: true,
+			timeout: 15e3,
+			env: {
+				...process.env,
+				STARMINAL_FIND: String(pid)
+			}
+		}, (error) => done(error ? RESULTS[Number(error.code)] ?? "lost" : "front"));
+	});
+}
 // ../server/src/main.ts
 const home = openHome();
 process.on("uncaughtException", (error) => {
 	try {
-		writeFileSync(join(home.dir, "crash.log"), `${(/* @__PURE__ */ new Date()).toISOString()} 0.1.0 ${error.stack}\n`, { mode: 384 });
+		writeFileSync(join(home.dir, "crash.log"), `${(/* @__PURE__ */ new Date()).toISOString()} 0.2.0 ${error.stack}\n`, { mode: 384 });
 	} catch {}
 	process.exit(1);
 });
 const running = await serve({
 	home,
-	version: "0.1.0",
+	version: "0.2.0",
 	webDir: join(import.meta.dirname, "web"),
-	list: askClaude
+	list: askClaude,
+	...process.platform === "win32" && { front: bringToFront }
 });
 for (const signal of [
 	"SIGINT",
