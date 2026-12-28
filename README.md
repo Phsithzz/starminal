@@ -68,6 +68,8 @@ Starminal never answers for you. The button only brings the window to the front,
 
 There is no button yet for terminals on macOS and Linux.
 
+For the desktop app and VS Code, your browser asks first whether this page may open the app. That is normal. Tick the box in that question if you don't want to be asked again.
+
 ## Look after it
 
 ### Update it
@@ -80,6 +82,8 @@ claude plugin update starminal@starminal
 ### What it keeps
 
 The folder `.starminal` in your home folder holds the key that protects the page and the last state of your sessions, with their newest edits and last answers, for at most 7 days. Of a message between two sessions it keeps who wrote to whom and when, not the message. The server listens only on `127.0.0.1`, and it stops after 30 minutes without use.
+
+Starminal sends nothing to the internet. Passwords and keys that it recognizes show as `•••`, and of files such as `.env` it shows only the name. It can't recognize every secret, so look at the page before you share your screen or a picture of it.
 
 ### Remove it
 
@@ -145,6 +149,7 @@ shared/              What the page, the server and the plugin all use
     claude.ts        Reads Claude Code events. Another AI tool gets its own file like this one
     check.ts         Checks what arrives from another program
     privacy.ts       Hides secret files and keys
+    proof.ts         How the server shows that it has the key
     fake.ts          The sample sessions
   test/
 
