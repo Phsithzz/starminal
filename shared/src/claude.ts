@@ -1,4 +1,4 @@
-import { isSecretPath, maskSecrets } from './privacy'
+import { isSecretPath, maskLines, maskSecrets } from './privacy'
 import { GAP, MAX_SAYS, type App, type Ask, type Change, type ChangeBody, type FileChange, type Line, type PlanItem, type Step } from './types'
 
 const MAX_LINES = 400
@@ -57,7 +57,7 @@ function bodies(raw: Raw, root: string, at: number): ChangeBody[] {
     case 'SubagentStop':
       return [{ type: 'agentEnd', id: String(raw.agent_id) }]
     case 'TaskCreated':
-      return [{ type: 'planItem', id: String(raw.task_id), text: String(raw.task_subject ?? ''), state: 'todo' }]
+      return [{ type: 'planItem', id: String(raw.task_id), text: clip(String(raw.task_subject ?? ''), 200), state: 'todo' }]
     case 'TaskCompleted':
       return [{ type: 'planItem', id: String(raw.task_id), state: 'done' }]
     case 'Stop':
@@ -99,8 +99,9 @@ function messages(prompt: string): ChangeBody[] {
   return [...prompt.matchAll(/^<cross-session-message\b[^>\n]*? from="([^"\n]+)"/gm)].map(([, from]) => ({ type: 'message', from: addressOf(from!) }))
 }
 
+/** Every text that people or the AI wrote goes through here or through `says`, so no key gets past. */
 const clip = (text: string, max = MAX_TEXT) => {
-  const flat = text.replace(/\s+/g, ' ').trim()
+  const flat = maskSecrets(text.replace(/\s+/g, ' ').trim())
   return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
 }
 /** The last words keep their lines, because the page can show them whole. */
@@ -127,7 +128,7 @@ function stepOf(tool: string, input: Raw, root: string): Step {
 
 function commandLine(command: unknown): string {
   const text = String(command ?? '').replace(/^\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*(&&|;)\s*/, '')
-  return clip(maskSecrets(text), 120)
+  return clip(text, 120)
 }
 
 const TEST_COMMAND = [
@@ -179,10 +180,12 @@ function shellEdits(diff: Raw | undefined, root: string, at: number): ChangeBody
 
 function changeOf(full: string, lines: Line[], root: string, at: number): FileChange {
   const count = (sign: Line['sign']) => lines.filter(l => l.sign === sign).length
-  const hidden = isSecretPath(full)
+  const hidden = isSecretPath(full), first = hidden ? [] : lines.slice(0, MAX_LINES)
+  // First hidden, then cut, because half a key would not be found.
+  const texts = maskLines(first.map(l => l.text), full)
   return {
     path: shortPath(full, root), at, added: count('+'), removed: count('-'),
-    patch: hidden ? [] : lines.slice(0, MAX_LINES),
+    patch: first.map(({ sign }, i) => ({ sign, text: texts[i]!.slice(0, MAX_LINE) })),
     ...(hidden && { hidden }),
     ...(!hidden && lines.length > MAX_LINES && { cut: true }),
   }
@@ -192,7 +195,7 @@ function linesOf(input: Raw, response: Raw): Line[] {
   const hunks: Raw[] = Array.isArray(response.structuredPatch) ? response.structuredPatch : []
   if (!hunks.length) {
     const text = String(response.content ?? input.content ?? input.new_source ?? '').replace(/\r?\n$/, '')
-    return text ? text.split(/\r?\n/).map(t => ({ sign: '+', text: t.slice(0, MAX_LINE) })) : []
+    return text ? text.split(/\r?\n/).map(text => ({ sign: '+', text })) : []
   }
   return linesOfHunks(hunks)
 }
@@ -200,7 +203,7 @@ function linesOf(input: Raw, response: Raw): Line[] {
 function linesOfHunks(hunks: Raw[]): Line[] {
   return hunks.filter(h => Array.isArray(h?.lines)).flatMap((hunk, i) => [
     ...(i ? [{ sign: ' ', text: GAP } satisfies Line] : []),
-    ...(hunk.lines as string[]).filter(l => !l.startsWith('\\')).map(l => ({ sign: (l[0] ?? ' ') as Line['sign'], text: l.slice(1, MAX_LINE) })),
+    ...(hunk.lines as string[]).filter(l => !l.startsWith('\\')).map(l => ({ sign: (l[0] ?? ' ') as Line['sign'], text: l.slice(1) })),
   ])
 }
 

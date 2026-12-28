@@ -211,6 +211,31 @@ describe('a message from another session', () => {
   })
 })
 
+test('a key reaches the page from nowhere', () => {
+  const key = 'AKIA' + 'FAKEFAKEFAKE1234', seen = JSON.stringify([
+    hook('UserPromptSubmit', { prompt: `Use ${key}` }),
+    hook('PreToolUse', { tool_name: 'Bash', tool_input: { command: `echo ${key}` } }),
+    hook('PreToolUse', { tool_name: 'Grep', tool_input: { pattern: key } }),
+    hook('PreToolUse', { tool_name: 'WebFetch', tool_input: { url: `https://x.dev/?q=${key}` } }),
+    hook('PreToolUse', { tool_name: 'Agent', tool_input: { description: `Try ${key}` } }),
+    hook('PreToolUse', { tool_name: 'TodoWrite', tool_input: { todos: [{ content: `Remove ${key}`, status: 'pending' }] } }),
+    hook('TaskCreated', { task_id: '1', task_subject: `Remove ${key}` }),
+    hook('PermissionRequest', { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: `Is it ${key}?` }] } }),
+    hook('PostToolUse', { tool_name: 'Write', tool_input: { file_path: 'a.ts', content: `const k = "${key}"` }, tool_response: {} }),
+    hook('PostToolUse', { tool_name: 'Edit', tool_input: { file_path: 'a.ts' }, tool_response: { structuredPatch: [{ lines: [`-const k = "${key}"`, '+const k = read()'] }] } }),
+    hook('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'x' }, tool_response: { bashEditDiff: { files: [{ filePath: 'a.ts', hunks: [{ lines: [`+const k = "${key}"`] }] }] } } }),
+    hook('Stop', { last_assistant_message: `It is ${key}` }),
+  ])
+  expect(seen).not.toContain(key)
+  expect(seen.match(/•••/g)!.length).toBeGreaterThanOrEqual(12)
+})
+
+test('a key at the end of what is kept of a long line is not cut in half', () => {
+  const key = 'AIza' + 'FAKEfakeFAKEfakeFAKEfakeFAKEfake123'
+  const [change] = hook('PostToolUse', { tool_name: 'Write', tool_input: { file_path: 'a.ts', content: ' '.repeat(385) + key }, tool_response: {} })
+  expect(JSON.stringify(change)).not.toContain('AIzaFAKE')
+})
+
 test('the id that the app itself gave the session is told, where there is one', () => {
   expect(hook('Stop', { _client: { entrypoint: 'claude-desktop', idInApp: 'local_9f1c' } })[0]).toMatchObject({ app: 'desktop', idInApp: 'local_9f1c' })
   expect(hook('Stop', { _client: { entrypoint: 'cli' } })[0]).not.toHaveProperty('idInApp')
