@@ -3,7 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
 import { proofOf, readChange, type App, type Found } from '@starminal/shared'
+import { isOtherUser as isOther } from './caller'
 import type { Hub } from './hub'
+import { createPasses } from './passes'
 
 const MAX_BODY = 1024 * 1024
 const MAX_UNSENT = 16 * 1024 * 1024
@@ -23,11 +25,14 @@ type Options = {
   hub: Hub; token: string; version: string; webDir?: string; onQuit(): void
   /** Brings the window of a session to the front. Missing where nobody has built that yet. */
   goTo?(session: string): Promise<Found>
+  /** Whether another user of this computer opened the connection between these ports. */
+  isOtherUser?(from: number, to: number): boolean
 }
 
-export function createApp({ hub, token, version, webDir, onQuit, goTo }: Options): RequestListener {
+export function createApp({ hub, token, version, webDir, onQuit, goTo, isOtherUser = isOther }: Options): RequestListener {
   // VS Code opens a link by itself, on every system.
   const reach: App[] = goTo ? ['vscode', 'terminal', 'desktop', 'unknown'] : ['vscode']
+  const passes = createPasses()
   const files = webDir ? listFiles(webDir) : new Map<string, string>()
 
   return (req, res) => {
@@ -36,13 +41,17 @@ export function createApp({ hub, token, version, webDir, onQuit, goTo }: Options
     const path = (req.url ?? '/').split('?')[0]!
     if (!isOwnAddress(req)) return end(res, 403)
     if (path === '/api/health') return void tellWho(req, res, version, token)
-    if (path.startsWith('/api/') && !hasKey(req, token)) return end(res, 401)
     const route = `${req.method} ${path}`
+    // The page has no key yet when it comes with a pass.
+    if (route === 'POST /api/key') return isOtherUser(req.socket.remotePort!, req.socket.localPort!) ? end(res, 403) : void takePass(req, res, passes, token)
+    if (path === '/api/key') return end(res, 405)
+    if (path.startsWith('/api/') && !hasKey(req, token)) return end(res, 401)
+    if (route === 'POST /api/pass') return json(res, { pass: passes.make() })
     if (route === 'POST /api/changes') return void takeChanges(req, res, hub)
     if (route === 'GET /api/stream') return stream(res, hub, reach)
     if (route === 'POST /api/goto' && goTo) return void takeWish(req, res, hub, goTo)
     if (route === 'POST /api/quit') return void res.on('finish', onQuit).writeHead(204).end()
-    if (['/api/changes', '/api/stream', '/api/quit', '/api/goto'].includes(path)) return end(res, 405)
+    if (['/api/changes', '/api/stream', '/api/quit', '/api/goto', '/api/pass'].includes(path)) return end(res, 405)
     if (path.startsWith('/api/')) return end(res, 404)
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405)
     sendFile(res, files.get(path === '/' ? '/index.html' : path), path)
@@ -93,6 +102,16 @@ async function takeChanges(req: IncomingMessage, res: ServerResponse, hub: Hub) 
     const now = Date.now()
     hub.push(list.flatMap(value => readChange(value, now) ?? []))
     end(res, 204)
+  } catch {
+    if (!res.headersSent) end(res, 400)
+  }
+}
+
+async function takePass(req: IncomingMessage, res: ServerResponse, passes: ReturnType<typeof createPasses>, token: string) {
+  try {
+    const { pass } = JSON.parse(await readBody(req) ?? '') as { pass?: unknown }
+    if (passes.use(pass)) json(res, { key: token })
+    else end(res, 403)
   } catch {
     if (!res.headersSent) end(res, 400)
   }

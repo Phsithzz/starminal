@@ -9,7 +9,7 @@ import { createHub, type Hub } from '../src/hub'
 import { createApp } from '../src/http'
 
 const TOKEN = 'secret-key'
-let app: Server, hub: Hub, port: number, onQuit: ReturnType<typeof vi.fn<() => void>>, goTo: ReturnType<typeof vi.fn<(session: string) => Promise<Found>>>
+let app: Server, hub: Hub, port: number, onQuit: ReturnType<typeof vi.fn<() => void>>, goTo: ReturnType<typeof vi.fn<(session: string) => Promise<Found>>>, isStranger: boolean
 
 beforeEach(async () => {
   const root = mkdtempSync(join(tmpdir(), 'starminal-')), webDir = join(root, 'web')
@@ -19,8 +19,9 @@ beforeEach(async () => {
   writeFileSync(join(webDir, 'assets', 'a.js'), 'let a')
   hub = createHub(EMPTY, { holdMs: 0 })
   onQuit = vi.fn<() => void>()
+  isStranger = false
   goTo = vi.fn(async (_: string): Promise<Found> => 'blinks')
-  app = createServer(createApp({ hub, token: TOKEN, version: '1.2.3', webDir, onQuit, goTo }))
+  app = createServer(createApp({ hub, token: TOKEN, version: '1.2.3', webDir, onQuit, goTo, isOtherUser: () => isStranger }))
   await new Promise<void>(done => app.listen(0, '127.0.0.1', done))
   port = (app.address() as AddressInfo).port
 })
@@ -66,6 +67,41 @@ describe('who may talk to the server', () => {
 
   test('no answer lets another website read it', async () => {
     for (const path of ['/', '/api/health', '/api/stream', '/nothing']) expect((await call(path)).headers['access-control-allow-origin']).toBeUndefined()
+  })
+})
+
+describe('the way in for the page', () => {
+  const makePass = async () => JSON.parse((await call('/api/pass', { method: 'POST', headers: key })).text).pass as string
+  const trade = (pass: unknown, headers = {}) => call('/api/key', { method: 'POST', headers, body: JSON.stringify({ pass }) })
+
+  test('who has the key gets a pass, and the pass gives the key once', async () => {
+    const pass = await makePass()
+    expect(pass).not.toContain(TOKEN)
+    const first = await trade(pass)
+    expect(JSON.parse(first.text)).toEqual({ key: TOKEN })
+    expect(first.headers['cache-control']).toBe('no-store')
+    expect(await trade(pass)).toMatchObject({ status: 403, text: '' })
+  })
+
+  test('without the key there is no pass, and without a pass no key', async () => {
+    expect((await call('/api/pass', { method: 'POST' })).status).toBe(401)
+    for (const odd of ['made-up', '', null, {}]) expect((await trade(odd)).status).toBe(403)
+    expect((await call('/api/key', { method: 'POST', body: 'no json' })).status).toBe(400)
+    expect((await call('/api/key')).status).toBe(405)
+  })
+
+  test('another user who saw the pass gets nothing and does not use it up', async () => {
+    const pass = await makePass()
+    isStranger = true
+    expect(await trade(pass)).toMatchObject({ status: 403, text: '' })
+    isStranger = false
+    expect((await trade(pass)).status).toBe(200)
+  })
+
+  test('another website cannot trade a pass', async () => {
+    const pass = await makePass()
+    expect((await trade(pass, { origin: 'https://evil.test' })).status).toBe(403)
+    expect((await trade(pass, { host: 'evil.test' })).status).toBe(403)
   })
 })
 
