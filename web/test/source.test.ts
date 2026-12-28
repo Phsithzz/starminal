@@ -48,7 +48,6 @@ describe('the live source', () => {
     })
     return { log, waits, keys, fetcher, stop }
   }
-  const settled = () => new Promise(done => setTimeout(done, 60))
   /** The real server: it can prove that it has the key. */
   const real = (rest: unknown) => (async (url: string, init?: RequestInit) => {
     const [path, question] = url.split('?ask=')
@@ -62,15 +61,13 @@ describe('the live source', () => {
     const asked: [string, string | null][] = [], links: Link[] = []
     const stranger = (async (url: string, init?: RequestInit) => { asked.push([url.split('?')[0]!, new Headers(init?.headers).get('authorization')]); return Response.json(answer) }) as typeof fetch
     liveSource({ key: 'k', port: 47700, fetch: stranger, wait: () => new Promise(() => {}) })({ load: () => {}, change: () => {}, setReach: () => {}, setLink: l => links.push(l) })
-    await settled()
+    await expect.poll(() => links).toEqual(['connecting', link])
     expect(asked).toEqual([['/api/health', null]])
-    expect(links).toEqual(['connecting', link])
   })
 
   test('loads everything, then follows', async () => {
     const { log, keys } = run([[event('state', STATE), event('change', CHANGE)]])
-    await settled()
-    expect(log.slice(0, 4)).toEqual(['connecting', ['load', 1], 'live', ['change', 'prompt']])
+    await expect.poll(() => log.slice(0, 4)).toEqual(['connecting', ['load', 1], 'live', ['change', 'prompt']])
     expect(keys[0]).toBe('Bearer k')
   })
 
@@ -79,8 +76,7 @@ describe('the live source', () => {
     let reach: Reach | undefined
     const fetcher = (async (url: string, init: RequestInit) => { asked.push([url, init.method, new Headers(init.headers).get('authorization'), init.body]); return answers.shift() ?? Promise.reject(new Error('no server')) }) as typeof fetch
     liveSource({ key: 'k', port: 47700, fetch: real(fetcher), wait: () => new Promise(() => {}) })({ load: () => {}, setLink: () => {}, change: () => {}, setReach: r => { reach = r } })
-    await settled()
-    expect(reach?.apps).toEqual(['terminal'])
+    await expect.poll(() => reach?.apps).toEqual(['terminal'])
     expect(await reach!.go('a')).toBe('tabs')
     expect(asked[1]).toEqual(['/api/goto', 'POST', 'Bearer k', '{"session":"a"}'])
     expect([await reach!.go('a'), await reach!.go('a')]).toEqual(['lost', 'lost'])
@@ -91,41 +87,41 @@ describe('the live source', () => {
     const stream = new Response(new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, cut)); c.enqueue(bytes.slice(cut)); c.close() } }))
     let calls = 0
     liveSource({ key: 'k', port: 47700, wait: () => new Promise(() => {}), fetch: real(async () => { calls++; return stream }) })({ load: () => {}, setLink: () => {}, setReach: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
-    await settled()
+    await expect.poll(() => texts).toEqual(['ทดสอบ'])
     expect(calls).toBe(1)
-    expect(texts).toEqual(['ทดสอบ'])
   })
 
   test('tries again more and more slowly, and starts over once it works', async () => {
     const { log, waits } = run(['open', 'open', 500, 'open', 'open', 'open', [event('state', STATE)], 'open'])
-    await settled()
-    expect(waits).toEqual([1000, 2000, 4000, 8000, 10_000, 10_000, 1000, 2000])
+    await expect.poll(() => waits).toEqual([1000, 2000, 4000, 8000, 10_000, 10_000, 1000, 2000])
     expect(log.filter(l => l === 'lost' || l === 'live')).toEqual(['lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'live', 'lost', 'lost'])
   })
 
   test('a wrong key locks the page and does not try again', async () => {
     const { log, fetcher } = run([401])
-    await settled()
-    expect(log).toEqual(['connecting', 'locked'])
+    await expect.poll(() => log).toEqual(['connecting', 'locked'])
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
   test('stops for good when asked', async () => {
     const { log, fetcher, stop } = run([])
     stop()
-    await settled()
+    await expect.poll(() => fetcher.mock.calls.length).toBe(1)
+    await new Promise(done => setTimeout(done, 50))
     expect(log).toEqual(['connecting'])
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('where the page gets its data', () => {
-  const KEY = 'k'.repeat(43)
+  const KEY = 'k'.repeat(43), PASS = 'p'.repeat(43)
   test.each([
     ['made-up sessions without a server', { isLive: false, hash: '', saved: KEY }, { kind: 'sample' }],
-    ['the server with the key from the address', { isLive: true, hash: `#key=${KEY}`, saved: 'old' }, { kind: 'live', key: KEY }],
+    ['the server with the pass from the address', { isLive: true, hash: `#pass=${PASS}`, saved: null }, { kind: 'pass', pass: PASS, saved: null }],
+    ['the saved key in case the pass is used up', { isLive: true, hash: `#pass=${PASS}`, saved: KEY }, { kind: 'pass', pass: PASS, saved: KEY }],
     ['the server with the saved key', { isLive: true, hash: '', saved: KEY }, { kind: 'live', key: KEY }],
     ['nothing without a key', { isLive: true, hash: '', saved: null }, { kind: 'locked' }],
-    ['nothing with a broken key', { isLive: true, hash: '#key=<b>', saved: null }, { kind: 'locked' }],
+    ['nothing with a broken pass or key', { isLive: true, hash: '#pass=<b>', saved: '<b>' }, { kind: 'locked' }],
+    ['nothing with a key in the address, where others could see it', { isLive: true, hash: `#key=${KEY}`, saved: null }, { kind: 'locked' }],
   ])('%s', (_, page, result) => expect(pickSource(page)).toEqual(result))
 })

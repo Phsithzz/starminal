@@ -159,6 +159,8 @@ server/              The small program on your computer between Claude Code and 
     serve.ts         Puts the parts together and stops when nobody needs it
     single.ts        Makes sure that only one runs, and replaces an older version
     http.ts          The addresses it answers, and who may ask
+    passes.ts        Lets the page in once, so the key never stands in an address
+    caller.ts        Tells on Linux whether another user of the computer asks
     hub.ts           Holds the state of all sessions and tells the page what changed
     claudeList.ts    Compares with the sessions that Claude Code says are open
     goTo.ts          Finds the program of a session, for the button that leads there
@@ -234,7 +236,7 @@ Folders are split by job, not by file type. A file ends in `.tsx` when it has ma
 | The PASS! burst | `web/src/theme/multiverse/Pows.tsx` |
 | The sample sessions | `shared/src/fake.ts` |
 | How the page connects again after a break | `web/src/source/live.ts` |
-| Who may read the sessions | `server/src/http.ts` |
+| Who may read the sessions | `server/src/http.ts`, and how the page gets in with `server/src/passes.ts` |
 | Where **Go to this session** leads | `server/src/window.ts` for Windows, `web/src/lib/reach.ts` for VS Code and the desktop app |
 | When the server stops by itself | `server/src/serve.ts` |
 | Which events of Claude Code are used | `plugin/starminal/hooks/hooks.json`, and what they mean in `shared/src/claude.ts` |

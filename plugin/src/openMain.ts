@@ -1,7 +1,7 @@
 import { openHome } from '@starminal/server/home'
 import { ensureServerNow } from './launch'
-import { browse, openPage } from './open'
+import { browse, openPage, passWith } from './open'
 
 const home = openHome()
-console.log(await openPage({ key: home.token, start: () => ensureServerNow(home), browse }))
+console.log(await openPage({ start: () => ensureServerNow(home), getPass: passWith(home.token), browse }))
 process.exit(0)

@@ -7,7 +7,7 @@ import { openHome, type Home } from '../../server/src/home'
 import { serve, type Running } from '../../server/src/serve'
 
 /** `programs` is what Claude Code would list, and `wished` the programs whose window somebody asked for. */
-type Live = { url: string; home: Home; programs: { sessionId: string; pid: number }[]; wished: number[]; start(): Promise<Running>; send(session: string, ...bodies: (ChangeBody & Partial<Change>)[]): Promise<void> }
+type Live = { url: string; home: Home; programs: { sessionId: string; pid: number }[]; wished: number[]; start(): Promise<Running>; pass(): Promise<string>; open(page: Page): Promise<unknown>; send(session: string, ...bodies: (ChangeBody & Partial<Change>)[]): Promise<void> }
 
 /** The real server with the built page, on its own port and in its own folder. */
 const test = base.extend<{ live: Live; page: Page }>({
@@ -22,6 +22,11 @@ const test = base.extend<{ live: Live; page: Page }>({
         expect(running?.port).toBe(port)
         return running!
       },
+      async pass() {
+        const res = await fetch(url + '/api/pass', { method: 'POST', headers: { Authorization: `Bearer ${home.token}` } })
+        return ((await res.json()) as { pass: string }).pass
+      },
+      open: async page => page.goto(`${url}/#pass=${await live.pass()}`),
       async send(session, ...bodies) {
         const at = Date.now()
         const res = await fetch(url + '/api/changes', {
@@ -38,7 +43,7 @@ const test = base.extend<{ live: Live; page: Page }>({
   page: async ({ page, live }, use) => {
     const problems: string[] = []
     // Chrome itself reports a server that is gone and a key that is refused.
-    page.on('console', m => { if (m.type() === 'error' && !/ERR_CONNECTION|ERR_INCOMPLETE|status of 401/.test(m.text())) problems.push(m.text()) })
+    page.on('console', m => { if (m.type() === 'error' && !/ERR_CONNECTION|ERR_INCOMPLETE|status of 40[13]/.test(m.text())) problems.push(m.text()) })
     page.on('pageerror', e => problems.push(e.message))
     page.on('request', r => { if (!r.url().startsWith(live.url) && !/^(data|blob):/.test(r.url())) problems.push(`request to ${r.url()}`) })
     await use(page)
@@ -49,7 +54,7 @@ const cards = (page: Page) => page.getByRole('complementary').getByRole('article
 
 test('real sessions show up, change and close while the page is open', async ({ page, live }) => {
   await live.send('food-finder', { type: 'start' }, { type: 'prompt', text: 'Search by budget' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(cards(page)).toHaveCount(1)
   await expect(cards(page)).toContainText('Search by budget')
   await expect(page.getByRole('status').first()).toHaveText('Every AI session on one page')
@@ -68,7 +73,7 @@ test('a button leads to the window of exactly this session', async ({ page, live
   live.programs = [{ sessionId: 'food-finder', pid: 11 }, { sessionId: 'dorm-finder', pid: 22 }]
   for (const id of ['food-finder', 'dorm-finder', 'old-one']) await live.send(id, { type: 'prompt', text: 'x' })
   await live.send('old-one', { type: 'end' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   const card = (name: string) => cards(page).filter({ hasText: name }), go = (name: string) => card(name).getByRole('button', { name: 'Go to this session' })
   await expect(cards(page)).toHaveCount(3)
   await expect(page.getByRole('button', { name: 'Go to this session' })).toHaveCount(0)
@@ -91,7 +96,7 @@ test('a button leads to the window of exactly this session', async ({ page, live
 test('a session in the desktop app has a link to itself', async ({ page, live }) => {
   await live.send('map', { app: 'desktop', idInApp: 'local_af79-d2', type: 'waiting' })
   await live.send('older', { app: 'desktop', type: 'waiting' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   const card = (name: string) => cards(page).filter({ hasText: name })
   await expect(card('map').getByRole('link', { name: 'Go to this session' })).toHaveAttribute('href', 'claude://code/continue?session=local_af79-d2')
   await expect(card('older').getByRole('button', { name: 'Go to this session' })).toBeVisible()
@@ -99,7 +104,7 @@ test('a session in the desktop app has a link to itself', async ({ page, live })
 
 test('the key leaves the address, and a reload still works', async ({ page, live }) => {
   await live.send('food-finder', { type: 'prompt', text: 'x' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(cards(page)).toHaveCount(1)
   expect(page.url()).toBe(live.url + '/')
   await page.reload()
@@ -112,18 +117,33 @@ test('without the key the page says how to open it, and shows no made-up session
   await expect(page.getByText('Type /starminal:open in Claude to open this page')).toBeVisible()
   await expect(cards(page)).toHaveCount(0)
   await page.screenshot({ path: 'test-results/locked.png' })
-  await page.goto(`${live.url}/?again#key=${'x'.repeat(43)}`)
+  await page.goto(`${live.url}/?again#pass=${'x'.repeat(43)}`)
   await expect(page.getByText('Type /starminal:open in Claude to open this page')).toBeVisible()
 })
 
+test('an address that somebody copied opens nothing a second time, but the own browser still gets in', async ({ page, live, browser }) => {
+  await live.send('food-finder', { type: 'prompt', text: 'x' })
+  const address = `${live.url}/#pass=${await live.pass()}`
+  await page.goto(address)
+  await expect(cards(page)).toHaveCount(1)
+  const stranger = await (await browser.newContext()).newPage()
+  await stranger.goto(address)
+  await expect(stranger.getByText('Type /starminal:open in Claude to open this page')).toBeVisible()
+  await expect(cards(stranger)).toHaveCount(0)
+  await stranger.context().close()
+  await page.goto('about:blank')
+  await page.goto(address)
+  await expect(cards(page)).toHaveCount(1)
+})
+
 test('an empty server says that there are no sessions yet', async ({ page, live }) => {
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(page.getByText('No sessions yet')).toBeVisible()
 })
 
 test('the page finds the server again after it was gone', async ({ page, live }) => {
   await live.send('food-finder', { type: 'prompt', text: 'Search by budget' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(cards(page)).toHaveCount(1)
   await fetch(live.url + '/api/quit', { method: 'POST', headers: { Authorization: `Bearer ${live.home.token}` } })
   await expect(page.getByText('Connection lost, trying again')).toBeVisible()
@@ -136,7 +156,7 @@ test('the page finds the server again after it was gone', async ({ page, live })
 test('a session from before Starminal says how to see more, also on a phone', async ({ page, live }) => {
   await live.send('old-session', { type: 'seen', status: 'working', startedAt: Date.now() - 60_000 })
   await page.setViewportSize({ width: 378, height: 800 })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(cards(page)).toContainText('Opened before Starminal')
   await expect(cards(page)).toContainText('Type /reload-plugins in it, or restart it')
   await expect(cards(page)).not.toContainText('unknown')
@@ -147,7 +167,7 @@ test('a session from before Starminal says how to see more, also on a phone', as
 test('inside a planet without files the page says why there are none', async ({ page, live }) => {
   await live.send('old-session', { type: 'seen', status: 'working', startedAt: Date.now() - 60_000 })
   await live.send('new-session', { type: 'prompt', text: 'Fix the map' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await cards(page).filter({ hasText: 'old-session' }).getByRole('button').click()
   await expect(page.getByText('open before Starminal, so its files are not here')).toBeVisible()
   await cards(page).filter({ hasText: 'new-session' }).getByRole('button').click()
@@ -165,7 +185,7 @@ test('a test result bursts over its universe, also with less motion', async ({ p
     if (seen) document.documentElement.dataset.burst = seen
   }).observe(document, { childList: true, subtree: true }))
   await live.send('food-finder', { type: 'prompt', text: 'x' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await expect(page.getByRole('region', { name: /3D/ }).getByRole('button', { name: 'food-finder' })).toBeVisible()
 
   for (const [ok, words] of [[true, 'PASS!'], [false, 'TEST FAILED!']] as const) {
@@ -195,7 +215,7 @@ ${'One more line to read.\n\n'.repeat(60)}The very end`
 
 test('the last words open over the whole screen, and stay there while the session goes on', async ({ page, live }) => {
   await live.send('writer', { type: 'prompt', text: 'x' }, { type: 'says', text: LONG }, { type: 'turnEnd' })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await cards(page).getByRole('button').click()
   await page.getByRole('button', { name: 'Read the message on the whole screen' }).click()
 
@@ -224,7 +244,7 @@ test('the last words open over the whole screen, and stay there while the sessio
 test('code opens over the whole screen with every line, and stays at its file', async ({ page, live }) => {
   const file = (path: string, count: number) => ({ type: 'file' as const, file: { path, added: count, removed: 0, at: Date.now(), patch: Array.from({ length: count }, (_, i) => ({ sign: '+' as const, text: `const ${path[0]}${i + 1} = ${i}` })) } })
   await live.send('coder', { type: 'prompt', text: 'x' }, file('a.ts', 3), file('b.ts', 90))
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await cards(page).getByRole('button').click()
   await expect(page.getByText('const b9 =')).toBeHidden()
   await page.getByRole('button', { name: 'Read the code on the whole screen' }).click()
@@ -247,7 +267,7 @@ test('code opens over the whole screen with every line, and stays at its file', 
 test('with many files, a list in the panel and tabs over the whole screen lead to each of them', async ({ page, live }) => {
   const file = (path: string) => ({ type: 'file' as const, file: { path, added: 60, removed: 2, at: Date.now(), patch: Array.from({ length: 60 }, (_, i) => ({ sign: '+' as const, text: `${path} line ${i + 1}` })) } })
   await live.send('busy', { type: 'prompt', text: 'x' }, ...Array.from({ length: 21 }, (_, i) => file(`src/part${i + 1}.txt`)), file('README.md'), file('plugin/README.md'))
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await cards(page).getByRole('button').click()
 
   await page.getByRole('button', { name: 'File 20/20' }).click()
@@ -279,7 +299,7 @@ for (const width of [1280, 1000]) test(`the names beside the tower stay inside t
   await page.setViewportSize({ width, height: 585 })
   const target = 'git status -sb | head -2; git checkout -q -b file-tabs; python scripts/very-long-command.py --with --many --words'
   for (const name of ['secret-plan', 'desktop-check', 'a-project-with-a-long-name']) await live.send(name, { type: 'prompt', text: 'x' }, { type: 'step', step: { kind: 'run', target } })
-  await page.goto(`${live.url}/#key=${live.home.token}`)
+  await live.open(page)
   await page.getByRole('button', { name: 'Tower' }).click()
   const scene = page.getByRole('region', { name: /3D/ }), edge = (await scene.boundingBox())!
   for (const name of ['secret-plan', 'desktop-check', 'a-project-with-a-long-name']) {
