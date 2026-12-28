@@ -4,9 +4,9 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { EMPTY, type Found } from '@starminal/shared'
+import { EMPTY, proofOf, type Found } from '@starminal/shared'
 import { createHub, type Hub } from '../src/hub'
-import { createApp, idOf } from '../src/http'
+import { createApp } from '../src/http'
 
 const TOKEN = 'secret-key'
 let app: Server, hub: Hub, port: number, onQuit: ReturnType<typeof vi.fn<() => void>>, goTo: ReturnType<typeof vi.fn<(session: string) => Promise<Found>>>
@@ -109,8 +109,14 @@ describe('the stream', () => {
 describe('the rest', () => {
   test('says what it is without a key', async () => {
     const res = await call('/api/health')
-    expect(JSON.parse(res.text)).toEqual({ app: 'starminal', version: '1.2.3', id: idOf(TOKEN) })
+    expect(JSON.parse(res.text)).toEqual({ app: 'starminal', version: '1.2.3' })
+  })
+
+  test('proves that it has the key without telling it', async () => {
+    const question = 'q'.repeat(36), res = await call(`/api/health?ask=${question}`)
+    expect(JSON.parse(res.text)).toEqual({ app: 'starminal', version: '1.2.3', proof: await proofOf(TOKEN, port, question) })
     expect(res.text).not.toContain(TOKEN)
+    for (const odd of ['', 'short', 'x'.repeat(200), '%20'.repeat(20)]) expect(JSON.parse((await call(`/api/health?ask=${odd}`)).text)).not.toHaveProperty('proof')
   })
 
   test('stops when asked with the key', async () => {

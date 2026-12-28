@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { EMPTY } from '@starminal/shared'
+import { EMPTY, proofOf } from '@starminal/shared'
 import type { Change, State } from '@starminal/shared'
 import type { Link } from '../src/lib/link'
 import type { Reach } from '../src/lib/reach'
@@ -43,12 +43,29 @@ describe('the live source', () => {
       if (answer === 'open') throw new TypeError('no server')
       return new Response(new ReadableStream({ start(c) { answer.forEach(p => c.enqueue(p)); c.close() } }))
     })
-    const stop = liveSource({ key: 'k', fetch: fetcher as unknown as typeof fetch, wait: async ms => { waits.push(ms) } })({
+    const stop = liveSource({ key: 'k', port: 47700, fetch: real(fetcher), wait: async ms => { waits.push(ms) } })({
       load: s => log.push(['load', s.limits.length]), change: c => log.push(['change', c.type]), setLink: (l: Link) => log.push(l), setReach: r => log.push(['reach', r.apps]),
     })
     return { log, waits, keys, fetcher, stop }
   }
-  const settled = () => new Promise(done => setTimeout(done, 20))
+  const settled = () => new Promise(done => setTimeout(done, 60))
+  /** The real server: it can prove that it has the key. */
+  const real = (rest: unknown) => (async (url: string, init?: RequestInit) => {
+    const [path, question] = url.split('?ask=')
+    return path === '/api/health' ? Response.json({ app: 'starminal', proof: await proofOf('k', 47700, question!) }) : (rest as typeof fetch)(url, init)
+  }) as typeof fetch
+
+  test.each([
+    // With another key it says so, because only /starminal:open helps. Any other program may go away again.
+    ['a Starminal with another key', { app: 'starminal', proof: 'made up' }, 'locked'], ['another program', { hello: 1 }, 'lost'],
+  ])('%s that has the port by now does not get the key', async (_, answer, link) => {
+    const asked: [string, string | null][] = [], links: Link[] = []
+    const stranger = (async (url: string, init?: RequestInit) => { asked.push([url.split('?')[0]!, new Headers(init?.headers).get('authorization')]); return Response.json(answer) }) as typeof fetch
+    liveSource({ key: 'k', port: 47700, fetch: stranger, wait: () => new Promise(() => {}) })({ load: () => {}, change: () => {}, setReach: () => {}, setLink: l => links.push(l) })
+    await settled()
+    expect(asked).toEqual([['/api/health', null]])
+    expect(links).toEqual(['connecting', link])
+  })
 
   test('loads everything, then follows', async () => {
     const { log, keys } = run([[event('state', STATE), event('change', CHANGE)]])
@@ -61,7 +78,7 @@ describe('the live source', () => {
     const asked: unknown[] = [], answers = [new Response(new Blob([event('reach', ['terminal'])])), Response.json({ found: 'tabs' }), new Response(null, { status: 404 })]
     let reach: Reach | undefined
     const fetcher = (async (url: string, init: RequestInit) => { asked.push([url, init.method, new Headers(init.headers).get('authorization'), init.body]); return answers.shift() ?? Promise.reject(new Error('no server')) }) as typeof fetch
-    liveSource({ key: 'k', fetch: fetcher, wait: () => new Promise(() => {}) })({ load: () => {}, setLink: () => {}, change: () => {}, setReach: r => { reach = r } })
+    liveSource({ key: 'k', port: 47700, fetch: real(fetcher), wait: () => new Promise(() => {}) })({ load: () => {}, setLink: () => {}, change: () => {}, setReach: r => { reach = r } })
     await settled()
     expect(reach?.apps).toEqual(['terminal'])
     expect(await reach!.go('a')).toBe('tabs')
@@ -73,7 +90,7 @@ describe('the live source', () => {
     const bytes = event('change', CHANGE), cut = bytes.indexOf(0xe0) + 1, texts: string[] = []
     const stream = new Response(new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, cut)); c.enqueue(bytes.slice(cut)); c.close() } }))
     let calls = 0
-    liveSource({ key: 'k', wait: () => new Promise(() => {}), fetch: (async () => { calls++; return stream }) as typeof fetch })({ load: () => {}, setLink: () => {}, setReach: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
+    liveSource({ key: 'k', port: 47700, wait: () => new Promise(() => {}), fetch: real(async () => { calls++; return stream }) })({ load: () => {}, setLink: () => {}, setReach: () => {}, change: c => { if (c.type === 'prompt') texts.push(c.text) } })
     await settled()
     expect(calls).toBe(1)
     expect(texts).toEqual(['ทดสอบ'])

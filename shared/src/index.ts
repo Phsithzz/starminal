@@ -1,6 +1,7 @@
 export * from './types'
 export * from './reduce'
 export * from './privacy'
+export * from './proof'
 export * from './claude'
 export * from './check'
 export * from './fake'

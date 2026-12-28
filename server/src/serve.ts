@@ -4,7 +4,7 @@ import type { Found } from '@starminal/shared'
 import { watchClaude } from './claudeList'
 import { createFinder } from './goTo'
 import { PORT, type Home } from './home'
-import { createApp, idOf } from './http'
+import { createApp } from './http'
 import { createHub, type Hub } from './hub'
 import { readSaved, saveSoon } from './save'
 import { takePort } from './single'
@@ -39,7 +39,7 @@ export async function serve({ home, version, port: wanted = PORT, webDir, idleMs
   })
   const finder = list && front && createFinder(list, front)
   server.on('request', createApp({ hub, token: home.token, version, webDir, onQuit: stop, goTo: finder?.goTo }))
-  writeFileSync(home.infoFile, JSON.stringify({ port, pid: process.pid, version, id: idOf(home.token) }))
+  writeFileSync(home.infoFile, JSON.stringify({ port, pid: process.pid, version }))
 
   let neededAt = Date.now()
   const stopList = list && watchClaude(hub, { list: finder?.list ?? list, isNeeded: () => pages() > 0 })

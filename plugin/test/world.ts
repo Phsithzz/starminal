@@ -5,9 +5,8 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
-import type { Change, State } from '@starminal/shared'
+import { proofOf, type Change, type State } from '@starminal/shared'
 import { openHome, type Home } from '@starminal/server/home'
-import { idOf } from '../../server/src/http'
 
 const SEND = resolve(import.meta.dirname, '../starminal/dist/send.mjs')
 export const VERSION = JSON.parse(readFileSync(resolve(import.meta.dirname, '../starminal/.claude-plugin/plugin.json'), 'utf8')).version as string
@@ -47,14 +46,15 @@ export async function state(): Promise<State> {
   return JSON.parse(all.split('\ndata: ')[1]!.split('\n\n')[0]!)
 }
 
-/** Stands in for the server and keeps what it is sent. */
-export async function listen(answer: (send: (status: number) => void) => void = send => send(204), id = idOf(home.token)) {
+/** Stands in for the server and keeps what it is sent. With another key it is the server of somebody else. */
+export async function listen(answer: (send: (status: number) => void) => void = send => send(204), token = home.token) {
   const bodies: string[] = [], keys: string[] = []
   const server = createServer((req, res) => {
     let body = ''
     if (req.headers.authorization) keys.push(req.headers.authorization)
-    req.on('data', d => { body += d }).on('end', () => {
-      if (req.url === '/api/health') return res.end(JSON.stringify({ app: 'starminal', version: VERSION, id }))
+    req.on('data', d => { body += d }).on('end', async () => {
+      const [path, question = ''] = req.url!.split('?ask=')
+      if (path === '/api/health') return res.end(JSON.stringify({ app: 'starminal', version: VERSION, proof: await proofOf(token, req.socket.localPort!, question) }))
       bodies.push(body)
       answer(status => res.writeHead(status).end())
     })

@@ -3,9 +3,10 @@ import { createServer, get, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { newQuestion } from '@starminal/shared'
 import { openHome, type Home } from '../src/home'
 import { serve, type Running } from '../src/serve'
-import { takePort } from '../src/single'
+import { look, takePort } from '../src/single'
 
 let home: Home, port: number
 const open: { stop(): unknown }[] = []
@@ -38,8 +39,7 @@ test('five that start together end up as one', async () => {
   const running = all.filter(r => r !== null)
   expect(running).toHaveLength(1)
   expect(running[0]!.port).toBe(port)
-  const { id } = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json() as { id: string }
-  expect(info()).toEqual({ port, pid: process.pid, version: '1.0.0', id })
+  expect(info()).toEqual({ port, pid: process.pid, version: '1.0.0' })
 })
 
 test('a newer version takes the place of an older one, and keeps what it just heard', async () => {
@@ -64,8 +64,16 @@ test('another program on the port is left alone', async () => {
 })
 
 test('the Starminal of another person on this computer is left alone', async () => {
-  await other(JSON.stringify({ app: 'starminal', version: '0.0.1', id: 'someone-else' }))
+  await other(JSON.stringify({ app: 'starminal', version: '0.0.1', proof: 'someone-else' }))
   expect((await start())!.port).toBe(port + 1)
+})
+
+test('an answer that somebody kept from the real server is worth nothing later', async () => {
+  const running = (await start())!, kept = await (await fetch(`http://127.0.0.1:${port}/api/health?ask=${newQuestion()}`)).text()
+  expect(await look(port, home)).toEqual({ version: '1.0.0' })
+  await running.stop()
+  await other(kept)
+  expect(await look(port, home)).toBe('other')
 })
 
 test('one that runs on another port is found', async () => {

@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
-import { readChange, type App, type Found } from '@starminal/shared'
+import { proofOf, readChange, type App, type Found } from '@starminal/shared'
 import type { Hub } from './hub'
 
 const MAX_BODY = 1024 * 1024
@@ -35,7 +35,7 @@ export function createApp({ hub, token, version, webDir, onQuit, goTo }: Options
     res.setHeader('Referrer-Policy', 'no-referrer')
     const path = (req.url ?? '/').split('?')[0]!
     if (!isOwnAddress(req)) return end(res, 403)
-    if (path === '/api/health') return json(res, { app: 'starminal', version, id: idOf(token) })
+    if (path === '/api/health') return void tellWho(req, res, version, token)
     if (path.startsWith('/api/') && !hasKey(req, token)) return end(res, 401)
     const route = `${req.method} ${path}`
     if (route === 'POST /api/changes') return void takeChanges(req, res, hub)
@@ -59,8 +59,11 @@ function isOwnAddress(req: IncomingMessage): boolean {
   return own.includes(host ?? '') && (origin === undefined || own.includes(origin.replace(/^http:\/\//, '')))
 }
 
-/** Lets a program see whose server this is without sending or showing the key. */
-export const idOf = (token: string) => createHash('sha256').update(`id ${token}`).digest('hex').slice(0, 16)
+/** Says what this is. Who asks a question also gets a proof that this server has the key, see `proofOf`. */
+async function tellWho(req: IncomingMessage, res: ServerResponse, version: string, token: string) {
+  const question = new URLSearchParams(req.url!.split('?')[1]).get('ask') ?? ''
+  json(res, { app: 'starminal', version, ...(/^[\w-]{20,100}$/.test(question) && { proof: await proofOf(token, req.socket.localPort!, question) }) })
+}
 
 const digest = (text: string) => createHash('sha256').update(text).digest()
 const hasKey = (req: IncomingMessage, token: string) => timingSafeEqual(digest(req.headers.authorization ?? ''), digest(`Bearer ${token}`))

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Server } from 'node:http'
+import { isOurs, newQuestion } from '@starminal/shared'
 import type { Home } from './home'
-import { idOf } from './http'
 
 const PORTS_TO_TRY = 10
 /** Windows may keep a whole block of ports for itself. The next ones to try are far away from it. */
@@ -53,10 +53,11 @@ export function readNote(home: Home): number | undefined {
 /** Who answers on a port: nobody, this person's Starminal, or something that is not ours to touch. */
 export async function look(port: number, home: Home): Promise<Found> {
   for (let i = 0; i < 3; i++) {
+    const question = newQuestion()
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(ANSWER_WITHIN) })
-      const health = await res.json().catch(() => null) as { app?: string; version?: string; id?: string } | null
-      return health?.app === 'starminal' && health.id === idOf(home.token) ? { version: String(health.version) } : 'other'
+      const res = await fetch(`http://127.0.0.1:${port}/api/health?ask=${question}`, { signal: AbortSignal.timeout(ANSWER_WITHIN) })
+      const health = await res.json().catch(() => null) as { version?: string } | null
+      return await isOurs(health, home.token, port, question) ? { version: String(health!.version) } : 'other'
     } catch (error) {
       if (codeOf(error) === 'ECONNREFUSED') return 'free'
       // Busy or just closing. Ask again before calling it a stranger.
